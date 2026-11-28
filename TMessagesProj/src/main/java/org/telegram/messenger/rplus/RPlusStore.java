@@ -25,6 +25,10 @@ public final class RPlusStore {
     public static final int MODE_GCAST = 1;
     public static final int MODE_UCAST = 2;
 
+    public static final int THEME_SYSTEM = 0;
+    public static final int THEME_LIGHT = 1;
+    public static final int THEME_DARK = 2;
+
     public static final int DELAY_FAST = 0;
     public static final int DELAY_NORMAL = 1;
     public static final int DELAY_SAFE = 2;
@@ -224,6 +228,18 @@ public final class RPlusStore {
             }
         }
         return accounts;
+    }
+
+    public static int getPanelTheme(int account) {
+        int mode = prefs().getInt(key(account, "panel_theme"), THEME_SYSTEM);
+        return mode < THEME_SYSTEM || mode > THEME_DARK ? THEME_SYSTEM : mode;
+    }
+
+    public static void setPanelTheme(int account, int theme) {
+        if (theme < THEME_SYSTEM || theme > THEME_DARK) {
+            theme = THEME_SYSTEM;
+        }
+        prefs().edit().putInt(key(account, "panel_theme"), theme).apply();
     }
 
     public static int getDelayMode(int account) {
