@@ -134,7 +134,7 @@ public class RPlusBroadcastService extends Service implements RPlusBroadcastMana
             return START_NOT_STICKY;
         }
         attachAccount(account);
-        ConnectionsManager.getInstance(account).resumeNetworkMaybe();
+        ConnectionsManager.getInstance(account).setAppPaused(false, false);
         String action = intent.getAction();
         if (ACTION_START.equals(action)) {
             int mode = intent.getIntExtra(EXTRA_MODE, RPlusStore.MODE_GCAST);

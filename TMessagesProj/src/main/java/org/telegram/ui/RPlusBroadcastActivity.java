@@ -250,7 +250,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             // LaunchActivity pauses MTProto when it is covered by this Activity.
             // Without this the broadcast requests sit in the queue and look like
             // an extremely slow server.
-            ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
+            ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
         }
         if (broadcastManager != null) {
             broadcastManager.addListener(this);
