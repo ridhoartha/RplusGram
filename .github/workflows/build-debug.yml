@@ -29,7 +29,7 @@ permissions:
   contents: write
 
 env:
-  BUILD_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'x86_64' }}
+  BUILD_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'universal' }}
   PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release || false }}
   RPLUS_API_ID: ${{ secrets.RPLUS_API_ID }}
   RPLUS_API_HASH: ${{ secrets.RPLUS_API_HASH }}
@@ -37,12 +37,12 @@ env:
   CCACHE_MAXSIZE: 2G
 
 concurrency:
-  group: build-rplusgram-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'x86_64' }}
+  group: build-rplusgram-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-debug:
-    name: Build ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'x86_64' }} debug
+    name: Build ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'universal' }} debug
     runs-on: ubuntu-latest
     timeout-minutes: 120
 
