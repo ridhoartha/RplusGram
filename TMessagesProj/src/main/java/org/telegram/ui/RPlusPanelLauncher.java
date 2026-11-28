@@ -15,8 +15,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
@@ -26,12 +24,10 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.rplus.RPlusBroadcastManager;
 import org.telegram.messenger.rplus.RPlusScheduleManager;
 import org.telegram.messenger.rplus.RPlusStore;
-import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 
 /**
- * Right-edge drawer tab for the R+ broadcast screen. It is a visible, draggable
- * tab rather than a floating circular button.
+ * Small game-style floating action button that opens the R+ floating window.
  */
 public final class RPlusPanelLauncher {
 
@@ -54,64 +50,22 @@ public final class RPlusPanelLauncher {
             FileLog.e(e);
         }
 
-        final FrameLayout tab = new FrameLayout(activity);
-        tab.setElevation(dp(10));
-
-        boolean dark = Theme.isCurrentThemeDark();
-        int tabTop = dark ? 0xff2b1d40 : 0xfff7f2ff;
-        int tabBottom = dark ? 0xff1f1530 : 0xffece2ff;
-        int stroke = dark ? 0x669a6bff : 0x449a6bff;
-        int contentColor = dark ? 0xffc4aaff : 0xff6f42d9;
-
-        GradientDrawable tabBackground = new GradientDrawable(
+        final View fab = new View(activity);
+        GradientDrawable fabBackground = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{tabTop, tabBottom}
+            new int[]{BRAND_TOP, BRAND_BOTTOM}
         );
-        tabBackground.setCornerRadii(new float[]{
-            dp(18), dp(18),
-            0, 0,
-            0, 0,
-            dp(18), dp(18)
-        });
-        tabBackground.setStroke(dp(1), stroke);
-        GradientDrawable tabMask = new GradientDrawable();
-        tabMask.setColor(Color.WHITE);
-        tabMask.setCornerRadii(new float[]{
-            dp(18), dp(18),
-            0, 0,
-            0, 0,
-            dp(18), dp(18)
-        });
-        tab.setBackground(new RippleDrawable(
-            ColorStateList.valueOf(0x339a6bff),
-            tabBackground,
-            tabMask
-        ));
+        fabBackground.setShape(GradientDrawable.OVAL);
+        GradientDrawable fabMask = new GradientDrawable();
+        fabMask.setShape(GradientDrawable.OVAL);
+        fabMask.setColor(Color.WHITE);
+        fab.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff), fabBackground, fabMask));
+        fab.setElevation(dp(8));
 
-        View grip = new View(activity);
-        GradientDrawable gripBackground = new GradientDrawable();
-        gripBackground.setColor(contentColor);
-        gripBackground.setCornerRadius(dp(2));
-        grip.setBackground(gripBackground);
-        FrameLayout.LayoutParams gripParams = new FrameLayout.LayoutParams(
-            dp(3),
-            dp(44),
-            Gravity.LEFT | Gravity.CENTER_VERTICAL
-        );
-        gripParams.leftMargin = dp(7);
-        tab.addView(grip, gripParams);
-
-        ImageView chevron = new ImageView(activity);
-        chevron.setImageResource(R.drawable.ic_ab_back);
-        chevron.setColorFilter(contentColor);
-        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        FrameLayout.LayoutParams chevronParams = new FrameLayout.LayoutParams(
-            dp(22),
-            dp(22),
-            Gravity.CENTER
-        );
-        chevronParams.leftMargin = dp(4);
-        tab.addView(chevron, chevronParams);
+        ImageView icon = new ImageView(activity);
+        icon.setImageResource(R.drawable.msg_send);
+        icon.setColorFilter(Color.WHITE);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         final View dot = new View(activity);
         GradientDrawable dotBackground = new GradientDrawable();
@@ -138,25 +92,20 @@ public final class RPlusPanelLauncher {
                     long delay = 5000L;
                     if (visible) {
                         RPlusBroadcastManager manager = RPlusBroadcastManager.getInstance(account);
-                        int alerts = 0;
                         if (manager.isRunning()) {
                             delay = 1000L;
-                            int total = Math.max(manager.getTotal(), 0);
-                            int index = Math.min(manager.getCompleted(), total);
                             ((GradientDrawable) dot.getBackground()).setColor(BADGE_RUNNING);
                             dot.setVisibility(View.VISIBLE);
-                            setContentDescription("R+ Broadcast berjalan, " + index + " dari " + total
-                                + ". Geser ke kiri untuk membuka.");
+                            setContentDescription("R+ Broadcast berjalan");
                         } else {
-                            alerts = RPlusStore.getAlerts(account).size();
+                            int alerts = RPlusStore.getAlerts(account).size();
                             if (alerts > 0) {
                                 ((GradientDrawable) dot.getBackground()).setColor(BADGE_ALERT);
                                 dot.setVisibility(View.VISIBLE);
-                                setContentDescription("R+ Broadcast, " + alerts
-                                    + " pesan baru. Geser ke kiri untuk membuka.");
+                                setContentDescription("R+ Broadcast, " + alerts + " pesan baru");
                             } else {
                                 dot.setVisibility(View.GONE);
-                                setContentDescription("Geser ke kiri untuk membuka R+ Broadcast");
+                                setContentDescription("Buka R+ Broadcast");
                             }
                         }
                     }
@@ -190,23 +139,24 @@ public final class RPlusPanelLauncher {
         container.setVisibility(View.GONE);
         container.setClipChildren(false);
         container.setClipToPadding(false);
-        container.setContentDescription("Geser ke kiri untuk membuka R+ Broadcast");
+        container.setContentDescription("Buka R+ Broadcast");
         container.setClickable(true);
 
-        FrameLayout.LayoutParams tabParams = new FrameLayout.LayoutParams(
-            dp(40),
-            dp(156),
-            Gravity.RIGHT | Gravity.CENTER_VERTICAL
+        container.addView(fab, LayoutHelper.createFrame(52, 52, Gravity.LEFT | Gravity.TOP));
+        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(
+            dp(22),
+            dp(22),
+            Gravity.CENTER
         );
-        container.addView(tab, tabParams);
+        iconParams.leftMargin = dp(1);
+        iconParams.topMargin = -dp(1);
+        container.addView(icon, iconParams);
 
         FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams(
-            dp(9),
-            dp(9),
+            dp(10),
+            dp(10),
             Gravity.RIGHT | Gravity.TOP
         );
-        dotParams.topMargin = dp(8);
-        dotParams.rightMargin = dp(2);
         container.addView(dot, dotParams);
 
         final float[] downX = new float[1];
@@ -216,7 +166,7 @@ public final class RPlusPanelLauncher {
                 case MotionEvent.ACTION_DOWN:
                     downX[0] = event.getRawX();
                     moved[0] = false;
-                    tab.animate().cancel();
+                    fab.animate().cancel();
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     float dx = event.getRawX() - downX[0];
@@ -224,7 +174,7 @@ public final class RPlusPanelLauncher {
                         moved[0] = true;
                     }
                     if (dx < 0) {
-                        tab.setTranslationX(Math.max(dx, -dp(20)));
+                        fab.setTranslationX(Math.max(dx, -dp(20)));
                     }
                     return true;
                 }
@@ -232,7 +182,7 @@ public final class RPlusPanelLauncher {
                 case MotionEvent.ACTION_CANCEL: {
                     float dx = event.getRawX() - downX[0];
                     boolean open = moved[0] && dx < -dp(12);
-                    tab.animate().translationX(0).setDuration(140).start();
+                    fab.animate().translationX(0).setDuration(140).start();
                     if (open || (!moved[0] && event.getActionMasked() == MotionEvent.ACTION_UP)) {
                         v.performClick();
                     }
@@ -244,12 +194,12 @@ public final class RPlusPanelLauncher {
         container.setOnClickListener(v -> open(activity, v));
 
         parent.addView(container, LayoutHelper.createFrame(
-            64,
-            168,
+            52,
+            52,
             Gravity.RIGHT | Gravity.CENTER_VERTICAL,
             0,
             0,
-            0,
+            8,
             0
         ));
         container.bringToFront();
@@ -262,7 +212,7 @@ public final class RPlusPanelLauncher {
             return;
         }
         source.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        source.animate().scaleX(.97f).scaleY(.97f).setDuration(70).withEndAction(() -> {
+        source.animate().scaleX(.95f).scaleY(.95f).setDuration(70).withEndAction(() -> {
             source.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
             try {
                 activity.startActivity(new Intent(activity, RPlusBroadcastActivity.class)

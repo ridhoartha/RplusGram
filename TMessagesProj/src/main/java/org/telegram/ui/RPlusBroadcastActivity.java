@@ -17,6 +17,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -91,9 +92,13 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     private static final int MAX_MESSAGE_LENGTH = 4096;
 
     private RPlusBroadcastManager broadcastManager;
-    private ActionBar actionBar;
     private FrameLayout rootView;
-    private LinearLayout headerHolder;
+    private FrameLayout card;
+    private LinearLayout cardHeader;
+    private TextView cardTitleView;
+    private TextView cardSubtitleView;
+    private ImageView backButton;
+    private ImageView closeButton;
     private FrameLayout contentContainer;
     private ScrollView contentScroll;
     private int currentScreen = SCREEN_HOME;
@@ -112,6 +117,10 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     private TextView pauseResumeButton;
     private TextView limitCountdownView;
     private String lastPauseNotice;
+    private float dragOffsetX;
+    private float dragOffsetY;
+    private int imeShift;
+    private int cardHeightPx;
     private LineProgressView activeProgressBar;
     private final Runnable activeCardRefresh = this::updateActiveCardUi;
     private final Runnable broadcastTicker = new Runnable() {
@@ -134,7 +143,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        setTheme(Theme.isCurrentThemeDark() ? R.style.Theme_TMessages_Dark : R.style.Theme_TMessages);
+        setTheme(R.style.Theme_TMessages_TransparentWithAlerts);
         super.onCreate(savedInstanceState);
         currentAccount = getIntent().getIntExtra(EXTRA_ACCOUNT, UserConfig.selectedAccount);
         if (!UserConfig.isValidAccount(currentAccount)) {
@@ -179,55 +188,108 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
             | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
         AndroidUtilities.enableEdgeToEdge(window);
-        AndroidUtilities.setLightNavigationBar(this, !Theme.isCurrentThemeDark());
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
     private void buildLayout() {
         rootView = new FrameLayout(this);
-        rootView.setBackgroundColor(color(Theme.key_windowBackgroundGray));
         setContentView(rootView);
 
-        LinearLayout shell = new LinearLayout(this);
-        shell.setOrientation(LinearLayout.VERTICAL);
-        rootView.addView(shell, new FrameLayout.LayoutParams(
+        View scrim = new View(this);
+        scrim.setBackgroundColor(0x66000000);
+        scrim.setOnClickListener(v -> closePanel());
+        rootView.addView(scrim, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        int actionBarColor = color(Theme.key_actionBarDefault);
-        AndroidUtilities.setLightStatusBar(getWindow(), !AndroidUtilities.isDarkColor(actionBarColor));
+        card = new FrameLayout(this);
+        card.setElevation(dp(24));
+        card.setClipToOutline(true);
+        GradientDrawable cardBackground = new GradientDrawable();
+        cardBackground.setColor(color(Theme.key_windowBackgroundWhite));
+        cardBackground.setCornerRadius(dp(18));
+        card.setBackground(cardBackground);
 
-        headerHolder = new LinearLayout(this);
-        headerHolder.setOrientation(LinearLayout.VERTICAL);
-        headerHolder.setBackgroundColor(actionBarColor);
-        shell.addView(headerHolder, new LinearLayout.LayoutParams(
+        int cardWidth = Math.min(AndroidUtilities.displaySize.x - dp(40), dp(400));
+        cardHeightPx = Math.max(dp(320), (int) (AndroidUtilities.displaySize.y * 0.74f));
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+            cardWidth,
+            cardHeightPx,
+            Gravity.CENTER
+        );
+        rootView.addView(card, cardParams);
+
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        card.addView(column, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        actionBar = new ActionBar(this);
-        actionBar.setOccupyStatusBar(false);
-        actionBar.setBackgroundColor(actionBarColor);
-        actionBar.setItemsColor(color(Theme.key_actionBarDefaultIcon), false);
-        actionBar.setItemsBackgroundColor(color(Theme.key_actionBarDefaultSelector), false);
-        actionBar.setTitleColor(color(Theme.key_actionBarDefaultTitle));
-        actionBar.setSubtitleColor(color(Theme.key_actionBarDefaultSubtitle));
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override
-            public void onItemClick(int id) {
-                if (id == -1) {
-                    handleBackPressed();
-                }
-            }
-        });
-        headerHolder.addView(actionBar, new LinearLayout.LayoutParams(
+        View dragHandle = new View(this);
+        GradientDrawable handleBackground = new GradientDrawable();
+        handleBackground.setColor(color(Theme.key_windowBackgroundWhiteGrayText3));
+        handleBackground.setCornerRadius(dp(2));
+        dragHandle.setBackground(handleBackground);
+        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(dp(36), dp(4));
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
+        handleParams.topMargin = dp(8);
+        column.addView(dragHandle, handleParams);
+        dragHandle.setOnTouchListener(this::onDragHandleTouch);
+
+        cardHeader = new LinearLayout(this);
+        cardHeader.setOrientation(LinearLayout.HORIZONTAL);
+        cardHeader.setGravity(Gravity.CENTER_VERTICAL);
+        cardHeader.setPadding(dp(6), dp(4), dp(6), dp(4));
+
+        backButton = new ImageView(this);
+        backButton.setImageResource(R.drawable.ic_ab_back);
+        backButton.setColorFilter(color(Theme.key_windowBackgroundWhiteBlackText));
+        backButton.setScaleType(ImageView.ScaleType.CENTER);
+        backButton.setBackground(ripple(null));
+        backButton.setPadding(dp(10), dp(10), dp(10), dp(10));
+        backButton.setOnClickListener(v -> handleBackPressed());
+        cardHeader.addView(backButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(8), 0, dp(8), 0);
+
+        cardTitleView = text("", 16, color(Theme.key_windowBackgroundWhiteBlackText));
+        cardTitleView.setTypeface(AndroidUtilities.bold());
+        cardTitleView.setMaxLines(1);
+        cardTitleView.setEllipsize(TextUtils.TruncateAt.END);
+        titles.addView(cardTitleView);
+
+        cardSubtitleView = text("", 12, color(Theme.key_windowBackgroundWhiteGrayText2));
+        cardSubtitleView.setMaxLines(1);
+        cardSubtitleView.setEllipsize(TextUtils.TruncateAt.END);
+        cardSubtitleView.setPadding(0, dp(2), 0, 0);
+        titles.addView(cardSubtitleView);
+
+        cardHeader.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        closeButton = new ImageView(this);
+        closeButton.setImageResource(R.drawable.ic_ab_close);
+        closeButton.setColorFilter(color(Theme.key_windowBackgroundWhiteBlackText));
+        closeButton.setScaleType(ImageView.ScaleType.CENTER);
+        closeButton.setBackground(ripple(null));
+        closeButton.setPadding(dp(10), dp(10), dp(10), dp(10));
+        closeButton.setOnClickListener(v -> closePanel());
+        cardHeader.addView(closeButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        column.addView(cardHeader);
+
+        View headerDivider = new View(this);
+        headerDivider.setBackgroundColor(color(Theme.key_divider));
+        column.addView(headerDivider, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            Math.max(1, dp(0.5f))
         ));
 
         contentContainer = new FrameLayout(this);
-        shell.addView(contentContainer, new LinearLayout.LayoutParams(
+        column.addView(contentContainer, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             0,
             1f
@@ -236,10 +298,46 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, windowInsets) -> {
             Insets system = AndroidUtilities.getDefaultWindowInsets(windowInsets, false);
             Insets withIme = AndroidUtilities.getDefaultWindowInsets(windowInsets, true);
-            headerHolder.setPadding(system.left, system.top, system.right, 0);
-            contentContainer.setPadding(system.left, 0, system.right, withIme.bottom);
+            int imeBottom = Math.max(0, withIme.bottom - system.bottom);
+            imeShift = Math.min(imeBottom, Math.max(0, cardHeightPx / 2));
+            applyCardTranslation();
             return windowInsets;
         });
+    }
+
+    private boolean onDragHandleTouch(View v, MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                float halfW = card.getWidth() / 2f;
+                float halfH = card.getHeight() / 2f;
+                dragOffsetX = Math.max(-halfW, Math.min(halfW, event.getRawX() - card.getWidth() / 2f));
+                dragOffsetY = Math.max(-halfH, Math.min(halfH, event.getRawY() - card.getHeight() / 2f));
+                applyCardTranslation();
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                return true;
+        }
+        return false;
+    }
+
+    private void applyCardTranslation() {
+        if (card != null) {
+            card.setTranslationX(dragOffsetX);
+            card.setTranslationY(dragOffsetY - imeShift);
+        }
+    }
+
+    private void closePanel() {
+        if (card == null || isFinishing()) {
+            finish();
+            return;
+        }
+        card.animate().alpha(0f).scaleX(.96f).scaleY(.96f).setDuration(140)
+            .withEndAction(this::finish).start();
     }
 
     @Override
@@ -302,7 +400,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             showScreen(SCREEN_HOME);
             return;
         }
-        finish();
+        closePanel();
     }
 
     @Override
@@ -387,6 +485,9 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             contentContainer.setAlpha(1f);
             contentContainer.setTranslationY(0f);
         }
+        if (backButton != null) {
+            backButton.setVisibility(screen == SCREEN_HOME ? View.GONE : View.VISIBLE);
+        }
         startBroadcastTicker();
     }
 
@@ -463,6 +564,18 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             () -> showScreen(SCREEN_ALERTS)
         ));
         body.addView(otherCard);
+
+        addHeader(body, "Tampilan");
+        LinearLayout themeCard = newCard();
+        themeCard.addView(buildRow(
+            R.drawable.msg_colors,
+            "Tema",
+            "Warna ungu R+ untuk terang dan gelap",
+            panelThemeLabel(),
+            true,
+            this::cyclePanelTheme
+        ));
+        body.addView(themeCard);
 
         addFooter(body, "R+ Gram bukan aplikasi resmi Telegram. Broadcast dapat menyebabkan "
             + "pembatasan akun; gunakan hanya pada chat yang Anda kelola atau penerima yang "
@@ -1562,8 +1675,17 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     // ---------------------------------------------------------------------------------------
 
     private void setActionBar(CharSequence title, CharSequence subtitle) {
-        actionBar.setTitle(title);
-        actionBar.setSubtitle(subtitle);
+        if (cardTitleView != null) {
+            cardTitleView.setText(title);
+        }
+        if (cardSubtitleView != null) {
+            if (TextUtils.isEmpty(subtitle)) {
+                cardSubtitleView.setVisibility(View.GONE);
+            } else {
+                cardSubtitleView.setText(subtitle);
+                cardSubtitleView.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     private LinearLayout createBody() {
@@ -1965,7 +2087,77 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     }
 
     private int color(int key) {
+        int mode = RPlusStore.getPanelTheme(currentAccount);
+        if (mode == RPlusStore.THEME_SYSTEM) {
+            return Theme.getColor(key);
+        }
+        boolean dark = mode == RPlusStore.THEME_DARK;
+        if (key == Theme.key_windowBackgroundWhite) {
+            return dark ? 0xff201832 : 0xffffffff;
+        }
+        if (key == Theme.key_windowBackgroundGray) {
+            return dark ? 0xff150f22 : 0xfff4f0fa;
+        }
+        if (key == Theme.key_windowBackgroundWhiteBlackText) {
+            return dark ? 0xfff2ecff : 0xff1d1230;
+        }
+        if (key == Theme.key_windowBackgroundWhiteGrayText2) {
+            return dark ? 0xffb9a8d6 : 0xff6b5a86;
+        }
+        if (key == Theme.key_windowBackgroundWhiteGrayText3
+            || key == Theme.key_windowBackgroundWhiteHintText) {
+            return dark ? 0xff8d7da6 : 0xff9a8cb5;
+        }
+        if (key == Theme.key_windowBackgroundWhiteBlueHeader) {
+            return dark ? 0xffc9a7ff : 0xff6f2fd0;
+        }
+        if (key == Theme.key_windowBackgroundWhiteBlueText) {
+            return dark ? 0xffb195ff : 0xff7a4fe0;
+        }
+        if (key == Theme.key_featuredStickers_addButton) {
+            return dark ? 0xff8a5cf5 : 0xff6f2fd0;
+        }
+        if (key == Theme.key_text_RedRegular) {
+            return dark ? 0xffff7b8a : 0xffd92d43;
+        }
+        if (key == Theme.key_divider) {
+            return dark ? 0x33243d52 : 0x22000000;
+        }
+        if (key == Theme.key_listSelector) {
+            return dark ? 0x33ffffff : 0x22000000;
+        }
+        if (key == Theme.key_windowBackgroundWhiteGrayIcon) {
+            return dark ? 0xffb9a8d6 : 0xff6b5a86;
+        }
         return Theme.getColor(key);
+    }
+
+    private String panelThemeLabel() {
+        switch (RPlusStore.getPanelTheme(currentAccount)) {
+            case RPlusStore.THEME_LIGHT:
+                return "Terang";
+            case RPlusStore.THEME_DARK:
+                return "Gelap";
+            case RPlusStore.THEME_SYSTEM:
+            default:
+                return "Sistem";
+        }
+    }
+
+    private void cyclePanelTheme() {
+        int next = (RPlusStore.getPanelTheme(currentAccount) + 1) % 3;
+        RPlusStore.setPanelTheme(currentAccount, next);
+        applyPanelTheme();
+        showScreen(currentScreen, false);
+    }
+
+    private void applyPanelTheme() {
+        if (card != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(color(Theme.key_windowBackgroundWhite));
+            bg.setCornerRadius(dp(18));
+            card.setBackground(bg);
+        }
     }
 
     private int dp(float value) {
