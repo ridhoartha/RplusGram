@@ -630,6 +630,16 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
                     + (elapsed >= 1500
                         ? " · menunggu respons server (" + (elapsed / 1000) + " dtk)"
                         : "…");
+                if (elapsed >= 3000) {
+                    int cs = ConnectionsManager.getInstance(currentAccount).getConnectionState();
+                    String conn = cs == ConnectionsManager.ConnectionStateConnected ? "terhubung"
+                        : cs == ConnectionsManager.ConnectionStateConnecting ? "menghubungkan"
+                        : cs == ConnectionsManager.ConnectionStateWaitingForNetwork ? "menunggu jaringan"
+                        : cs == ConnectionsManager.ConnectionStateUpdating ? "memperbarui"
+                        : cs == ConnectionsManager.ConnectionStateConnectingToProxy ? "menghubungkan proxy"
+                        : "status " + cs;
+                    state += " · koneksi: " + conn;
+                }
             } else if (last != null) {
                 boolean success = broadcastManager.wasLastTargetSuccess();
                 long duration = broadcastManager.getLastSendDurationMs();

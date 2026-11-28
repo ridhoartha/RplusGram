@@ -1,5 +1,7 @@
 package org.telegram.messenger.rplus;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 
 import androidx.collection.LongSparseArray;
@@ -78,8 +80,56 @@ public final class RPlusBroadcastManager {
     private final ArrayList<RPlusTargetResult> recentResults = new ArrayList<>();
     private static final int MAX_RECENT_RESULTS = 4;
 
+    private final Handler watchdog = new Handler(Looper.getMainLooper());
+    private final Runnable watchdogTick = new Runnable() {
+        @Override
+        public void run() {
+            boolean inFlight;
+            synchronized (RPlusBroadcastManager.this) {
+                inFlight = running && requestInFlight;
+            }
+            if (!inFlight) {
+                return;
+            }
+            // The request is queued but the MTProto connection is not delivering it.
+            // Actively resume the connection instead of letting it sit paused/offline,
+            // which is what previously made a single send look like a frozen server.
+            ConnectionsManager cm = ConnectionsManager.getInstance(currentAccount);
+            if (cm.getConnectionState() != ConnectionsManager.ConnectionStateConnected) {
+                FileLog.d("RPlus watchdog: connection state " + cm.getConnectionState() + ", resuming");
+                cm.setAppPaused(false, false);
+                cm.checkConnection();
+            }
+            watchdog.postDelayed(this, 5000);
+        }
+    };
+
     private RPlusBroadcastManager(int account) {
         currentAccount = account;
+    }
+
+    /**
+     * Ensures the MTProto connection is active and aware of the current network.
+     * LaunchActivity pauses MTProto when another Activity covers it, so the
+     * broadcast (running in a foreground service / panel Activity) must resume it
+     * itself. Without this the send request sits in the queue forever and looks
+     * like an extremely slow server.
+     */
+    private void ensureConnection() {
+        ConnectionsManager cm = ConnectionsManager.getInstance(currentAccount);
+        cm.setAppPaused(false, false);
+        if (cm.getConnectionState() != ConnectionsManager.ConnectionStateConnected) {
+            cm.checkConnection();
+        }
+    }
+
+    private void armWatchdog() {
+        watchdog.removeCallbacks(watchdogTick);
+        watchdog.postDelayed(watchdogTick, 5000);
+    }
+
+    private void disarmWatchdog() {
+        watchdog.removeCallbacks(watchdogTick);
     }
 
     public synchronized void addListener(Listener listener) {
@@ -146,6 +196,7 @@ public final class RPlusBroadcastManager {
         this.nextTargetName = null;
         recentResults.clear();
         failureReasons.clear();
+        ensureConnection();
         notifyListeners();
         sendNext();
         return true;
@@ -198,6 +249,8 @@ public final class RPlusBroadcastManager {
             return;
         }
 
+        ensureConnection();
+
         FileLog.d("RPlus send -> " + target.name);
         TLRPC.TL_messages_sendMessage request = new TLRPC.TL_messages_sendMessage();
         request.peer = inputPeer;
@@ -215,6 +268,7 @@ public final class RPlusBroadcastManager {
             requestInFlight = true;
             requestStartedAt = System.currentTimeMillis();
         }
+        armWatchdog();
         try {
             ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 long durationMs;
@@ -494,6 +548,7 @@ public final class RPlusBroadcastManager {
             retryTargetIndex = -1;
             retryRandomId = 0;
             currentTarget = null;
+            disarmWatchdog();
             history = new RPlusStore.RPlusHistory();
             history.id = startedAt;
             history.mode = mode;
@@ -569,10 +624,10 @@ public final class RPlusBroadcastManager {
                     snapshot.unavailable++;
                     continue;
                 }
-                // Userbot .gcast behavior: include every group dialog and let the send
-                // attempt decide. Pre-filtering with canSendPlain made valid groups
-                // disappear from the target list.
-                if (ChatObject.isChannel(chat) && !chat.megagroup && !ChatObject.canPost(chat)) {
+                // GCAST is for groups only (megagroups / basic groups). Broadcast
+                // channels (one-way, no members) are not groups, so exclude them even
+                // when the account can post in them.
+                if (ChatObject.isChannel(chat) && !chat.megagroup) {
                     snapshot.unavailable++;
                     continue;
                 }
