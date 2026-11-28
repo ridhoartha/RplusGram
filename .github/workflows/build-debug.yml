@@ -29,7 +29,7 @@ permissions:
   contents: write
 
 env:
-  BUILD_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'universal' }}
+  BUILD_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'x86_64' }}
   PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release || false }}
   RPLUS_API_ID: ${{ secrets.RPLUS_API_ID }}
   RPLUS_API_HASH: ${{ secrets.RPLUS_API_HASH }}
@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   build-debug:
-    name: Build ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'universal' }} debug
+    name: Build ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'x86_64' }} debug
     runs-on: ubuntu-latest
     timeout-minutes: 120
 
