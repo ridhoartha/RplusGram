@@ -227,16 +227,20 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
+        FrameLayout dragArea = new FrameLayout(this);
+        column.addView(dragArea, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+
         View dragHandle = new View(this);
         GradientDrawable handleBackground = new GradientDrawable();
         handleBackground.setColor(color(Theme.key_windowBackgroundWhiteGrayText3));
         handleBackground.setCornerRadius(dp(2));
         dragHandle.setBackground(handleBackground);
-        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(dp(36), dp(4));
-        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
-        handleParams.topMargin = dp(8);
-        column.addView(dragHandle, handleParams);
-        dragHandle.setOnTouchListener(this::onDragHandleTouch);
+        dragHandle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams handleParams = new FrameLayout.LayoutParams(dp(36), dp(4));
+        handleParams.gravity = Gravity.CENTER;
+        dragArea.addView(dragHandle, handleParams);
+        dragArea.setOnTouchListener(this::onDragHandleTouch);
 
         cardHeader = new LinearLayout(this);
         cardHeader.setOrientation(LinearLayout.HORIZONTAL);
@@ -248,9 +252,10 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         backButton.setColorFilter(color(Theme.key_windowBackgroundWhiteBlackText));
         backButton.setScaleType(ImageView.ScaleType.CENTER);
         backButton.setBackground(ripple(null));
-        backButton.setPadding(dp(10), dp(10), dp(10), dp(10));
+        backButton.setContentDescription(LocaleController.getString(R.string.Back));
+        backButton.setPadding(dp(12), dp(12), dp(12), dp(12));
         backButton.setOnClickListener(v -> handleBackPressed());
-        cardHeader.addView(backButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        cardHeader.addView(backButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
@@ -275,9 +280,10 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         closeButton.setColorFilter(color(Theme.key_windowBackgroundWhiteBlackText));
         closeButton.setScaleType(ImageView.ScaleType.CENTER);
         closeButton.setBackground(ripple(null));
-        closeButton.setPadding(dp(10), dp(10), dp(10), dp(10));
+        closeButton.setContentDescription(LocaleController.getString(R.string.Close));
+        closeButton.setPadding(dp(12), dp(12), dp(12), dp(12));
         closeButton.setOnClickListener(v -> closePanel());
-        cardHeader.addView(closeButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        cardHeader.addView(closeButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         column.addView(cardHeader);
 
