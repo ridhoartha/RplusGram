@@ -91,6 +91,15 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
 
     private static final int MAX_MESSAGE_LENGTH = 4096;
 
+    /** Sheet radius = inner card radius (12dp) + body inset (16dp), kept concentric. */
+    private static final int SHEET_CORNER_RADIUS = 28;
+
+    /** AA body-text floor; the theme-inherited path lifts accents to reach it. */
+    private static final double MIN_TEXT_CONTRAST = 4.5;
+
+    /** WCAG 1.4.11 floor for icon-only graphics. */
+    private static final double MIN_GRAPHICS_CONTRAST = 3.0;
+
     private RPlusBroadcastManager broadcastManager;
     private FrameLayout rootView;
     private FrameLayout card;
@@ -208,7 +217,10 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         card.setClipToOutline(true);
         GradientDrawable cardBackground = new GradientDrawable();
         cardBackground.setColor(color(Theme.key_windowBackgroundWhite));
-        cardBackground.setCornerRadius(dp(18));
+        // Concentric with the inner cards: the body is inset by 16dp and
+        // newCard() draws 12dp corners, so the sheet needs 12 + 16 = 28dp.
+        // At 18dp the step read as 2dp — visibly not the same system.
+        cardBackground.setCornerRadius(dp(SHEET_CORNER_RADIUS));
         card.setBackground(cardBackground);
 
         int cardWidth = Math.min(AndroidUtilities.displaySize.x - dp(40), dp(400));
@@ -1022,7 +1034,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             reload.setPadding(0, 0, 0, 0);
             LinearLayout.LayoutParams reloadParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(40)
+                dp(48)
             );
             reloadParams.topMargin = dp(4);
             info.addView(reload, reloadParams);
@@ -1898,8 +1910,13 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
 
     private TextView primaryButton(CharSequence label, Runnable action) {
         int buttonColor = accentButton();
-        boolean darkText = !AndroidUtilities.isDarkColor(buttonColor);
-        TextView button = text(label, 14, darkText ? 0xff111827 : Color.WHITE);
+        // Pick the label by measured contrast, not perceived brightness:
+        // brightness says "dark text" long before dark text actually clears
+        // 4.5:1 on a mid-tone purple (0xff111827 on 0xff8a5cf5 was 4.16:1).
+        int onDark = Color.WHITE;
+        int onLight = 0xff111827;
+        boolean darkText = contrastRatio(onLight, buttonColor) > contrastRatio(onDark, buttonColor);
+        TextView button = text(label, 14, darkText ? onLight : onDark);
         button.setTypeface(AndroidUtilities.bold());
         button.setGravity(Gravity.CENTER);
         GradientDrawable background = rounded(buttonColor, 12);
@@ -1935,6 +1952,10 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         button.setTypeface(AndroidUtilities.bold());
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(12), 0, dp(12), 0);
+        // Text buttons are laid out WRAP_CONTENT by some callers; the floor
+        // keeps every one of them a legal 48dp touch target.
+        button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
         button.setBackground(ripple(null));
         button.setOnClickListener(v -> action.run());
         return button;
@@ -2105,6 +2126,41 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     private int color(int key) {
         int mode = RPlusStore.getPanelTheme(currentAccount);
         if (mode == RPlusStore.THEME_SYSTEM) {
+            // "Sistem" follows the app theme. A .attheme only stores the keys it
+            // overrides, so a missing key silently reverts to ThemeColors'
+            // default — and several of those defaults were measured failing on
+            // the shipped palettes:
+            //   day/arctic, no GrayText3  -> #999999 = 2.85:1 on white
+            //   day/arctic, no HintText   -> #a8a8a8 = 2.38:1 on white
+            //   night,      BlueText      -> #8b64ef = 4.37:1 on #181819
+            //   darkblue,   BlueText      -> #8b64ef = 3.99:1 on #231d33
+            // Rather than hardcode replacements, lift whatever came back just
+            // far enough to clear the bar, so palettes that already pass keep
+            // their exact brand hue.
+            int cardColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+            int buttonColor = Theme.getColor(Theme.key_featuredStickers_addButton);
+            if (key == Theme.key_windowBackgroundWhiteBlueText) {
+                // Accent text: on the card, on its own 14% chip fill, and as
+                // icons on the 16% / 12% accent trays.
+                return ensureContrast(Theme.getColor(key), cardColor, buttonColor,
+                    MIN_TEXT_CONTRAST, true);
+            }
+            if (key == Theme.key_windowBackgroundWhiteBlueHeader
+                || key == Theme.key_windowBackgroundWhiteGrayText3
+                || key == Theme.key_windowBackgroundWhiteHintText) {
+                return ensureContrast(Theme.getColor(key), cardColor, buttonColor,
+                    MIN_TEXT_CONTRAST, false);
+            }
+            if (key == Theme.key_windowBackgroundWhiteGrayIcon) {
+                // Row icons are graphics, so the 3:1 bar applies.
+                return ensureContrast(Theme.getColor(key), cardColor, buttonColor,
+                    MIN_GRAPHICS_CONTRAST, false);
+            }
+            if (key == Theme.key_featuredStickers_addButton && !Theme.hasThemeKey(key)) {
+                // Palettes that never override this fall back to Telegram blue
+                // #229af0, which would make the R+ primary button blue.
+                return Theme.isCurrentThemeDark() ? 0xff8256e6 : 0xff6f2fd0;
+            }
             return Theme.getColor(key);
         }
         boolean dark = mode == RPlusStore.THEME_DARK;
@@ -2122,19 +2178,30 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         }
         if (key == Theme.key_windowBackgroundWhiteGrayText3
             || key == Theme.key_windowBackgroundWhiteHintText) {
-            return dark ? 0xff8d7da6 : 0xff9a8cb5;
+            // Light: 0xff9a8cb5 on white measured 3.09:1 — below AA even for
+            // large text, and this key paints the composer placeholder, the
+            // preview placeholder and the drag handle. 0xff756491 is 5.27:1.
+            return dark ? 0xff8d7da6 : 0xff756491;
         }
         if (key == Theme.key_windowBackgroundWhiteBlueHeader) {
             return dark ? 0xffc9a7ff : 0xff6f2fd0;
         }
         if (key == Theme.key_windowBackgroundWhiteBlueText) {
-            return dark ? 0xffb195ff : 0xff7a4fe0;
+            // Brand accent. Light 0xff7a4fe0 measured 4.30:1 as chip text on
+            // its own 14% tint; the brand purple is 5.18:1 on the same tint
+            // and 6.42:1 on white.
+            return dark ? 0xffb195ff : 0xff6a3ed6;
         }
         if (key == Theme.key_featuredStickers_addButton) {
-            return dark ? 0xff8a5cf5 : 0xff6f2fd0;
+            // Dark 0xff8a5cf5 measured 4.26:1 for the white primary-button
+            // label; 0xff8256e6 is 4.75:1 for that label and still 3.57:1
+            // against the card for the progress bar (graphics need 3:1).
+            return dark ? 0xff8256e6 : 0xff6f2fd0;
         }
         if (key == Theme.key_text_RedRegular) {
-            return dark ? 0xffff7b8a : 0xffd92d43;
+            // Light 0xffd92d43 measured 3.87:1 as chip text on its 14% tint;
+            // 0xffb81f33 is 5.07:1 there and 6.40:1 on white.
+            return dark ? 0xffff7b8a : 0xffb81f33;
         }
         if (key == Theme.key_divider) {
             return dark ? 0x33243d52 : 0x22000000;
@@ -2146,6 +2213,82 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             return dark ? 0xffb9a8d6 : 0xff6b5a86;
         }
         return Theme.getColor(key);
+    }
+
+    /**
+     * Returns {@code foreground} unchanged when it already clears
+     * {@code minRatio} against every surface this screen paints it on,
+     * otherwise the smallest blend toward white/black that does. Used only for
+     * the theme-inherited path so the user's .attheme accents cannot silently
+     * ship unreadable text.
+     *
+     * <p>Surfaces checked: the card itself, the accent's own 14 % chip fill,
+     * and the 16 % / 12 % accent trays behind letter avatars and tonal icons.
+     * Chips tint with the accent itself, so their colour depends on the
+     * candidate; that is why the check runs inside the bisection.</p>
+     */
+    private static int ensureContrast(int foreground, int cardColor, int buttonColor,
+                                      double minRatio, boolean tintedSurfaces) {
+        if (contrastOk(foreground, cardColor, buttonColor, minRatio, tintedSurfaces)) {
+            return foreground;
+        }
+        int target = luminance(cardColor) < 0.5 ? 0xffffffff : 0xff000000;
+        double low = 0, high = 1;
+        for (int i = 0; i < 24; i++) {
+            double mid = (low + high) / 2;
+            if (contrastOk(blend(foreground, target, mid), cardColor, buttonColor,
+                    minRatio, tintedSurfaces)) {
+                high = mid;
+            } else {
+                low = mid;
+            }
+        }
+        return blend(foreground, target, high);
+    }
+
+    private static boolean contrastOk(int color, int cardColor, int buttonColor,
+                                      double minRatio, boolean tintedSurfaces) {
+        if (contrastRatio(color, cardColor) < minRatio) {
+            return false;
+        }
+        if (!tintedSurfaces) {
+            return true;
+        }
+        return contrastRatio(color, composite(color, cardColor, .14f)) >= minRatio
+            && contrastRatio(color, composite(buttonColor, cardColor, .16f)) >= minRatio
+            && contrastRatio(color, composite(buttonColor, cardColor, .12f)) >= minRatio;
+    }
+
+    /** Flattens a translucent overlay onto an opaque background. */
+    private static int composite(int overlay, int background, float alpha) {
+        int r = Math.round(Color.red(overlay) * alpha + Color.red(background) * (1 - alpha));
+        int g = Math.round(Color.green(overlay) * alpha + Color.green(background) * (1 - alpha));
+        int b = Math.round(Color.blue(overlay) * alpha + Color.blue(background) * (1 - alpha));
+        return Color.argb(255, r, g, b);
+    }
+
+    private static int blend(int from, int to, double amount) {
+        int r = (int) Math.round(Color.red(from) + (Color.red(to) - Color.red(from)) * amount);
+        int g = (int) Math.round(Color.green(from) + (Color.green(to) - Color.green(from)) * amount);
+        int b = (int) Math.round(Color.blue(from) + (Color.blue(to) - Color.blue(from)) * amount);
+        return Color.argb(255, r, g, b);
+    }
+
+    private static double contrastRatio(int first, int second) {
+        double a = luminance(first);
+        double b = luminance(second);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+
+    private static double luminance(int color) {
+        return 0.2126 * channelLuminance(Color.red(color))
+            + 0.7152 * channelLuminance(Color.green(color))
+            + 0.0722 * channelLuminance(Color.blue(color));
+    }
+
+    private static double channelLuminance(int value) {
+        double c = value / 255.0;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 
     private String panelThemeLabel() {
@@ -2171,7 +2314,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         if (card != null) {
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(color(Theme.key_windowBackgroundWhite));
-            bg.setCornerRadius(dp(18));
+            bg.setCornerRadius(dp(SHEET_CORNER_RADIUS));
             card.setBackground(bg);
         }
     }

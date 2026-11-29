@@ -8,4 +8,6 @@
     <color name="widget_divider">#d9d9d9</color>
     <color name="widget_action_text">#8B8D8F</color>
     <color name="widget_edit_text">#999999</color>
+    <!-- R+ Gram splash badge. Day: 6.42:1 vs white page, 6.42:1 for the white mark. -->
+    <color name="rplus_splash_badge">#6A3ED6</color>
 </resources>

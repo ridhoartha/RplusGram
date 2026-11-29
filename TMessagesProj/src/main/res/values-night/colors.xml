@@ -8,4 +8,8 @@
     <color name="widget_divider">#000000</color>
     <color name="widget_action_text">#75ADE5</color>
     <color name="widget_edit_text">#8D949B</color>
+    <!-- R+ Gram splash badge on the #1f2732 night page. #6A3ED6 only reaches
+         2.35:1 there, so the badge steps up to #8256E6 (3.17:1, passes the 3:1
+         UI-graphics bar) while the white mark keeps 4.75:1. -->
+    <color name="rplus_splash_badge">#8256E6</color>
 </resources>

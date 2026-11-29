@@ -13394,7 +13394,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
             presentFragment(new ChatActivity(args));
         });
-        io.add(R.drawable.outline_groups_24, getString(R.string.RPlusBroadcast), () -> {
+        io.add(R.drawable.ic_rplus_mark, getString(R.string.RPlusBroadcast), () -> {
             int account = UserConfig.selectedAccount;
             if (!UserConfig.isValidAccount(account) || !UserConfig.getInstance(account).isClientActivated()) {
                 return;

@@ -5,15 +5,13 @@ Centang setiap baris; jika gagal, catat perangkat, versi Android, dan langkah re
 
 ## 1. Build & launch
 
-- [ ] `./gradlew :TMessagesProj_App:assembleAfatDebug` berhasil tanpa error.
+- [ ] Build CI `build-debug.yml` sukses dan APK universal ter-download.
 - [ ] APK terpasang di perangkat/emulator.
 - [ ] Login berhasil setelah `RPLUS_API_ID`/`RPLUS_API_HASH` diisi (bukan `API_ID_PUBLISHED_FLOOD`).
-- [ ] Tab sidebar R+ muncul di tepi kanan setelah login (bukan tombol bulat/garis tipis).
-- [ ] Tab terlihat jelas di tema terang dan gelap (gradient, border, shadow, chevron).
-- [ ] Tab tidak muncul saat app lock aktif.
-- [ ] Tap tab membuka layar **R+ Gram / Pusat broadcast**.
-- [ ] Drag tab ke kiri membuka layar yang sama.
-- [ ] Badge biru/merah muncul saat broadcast berjalan/ada pesan.
+- [ ] Item **R+ Broadcast** muncul di drawer kiri, ikonnya tanda R+ (bukan ikon grup).
+- [ ] Ikon item drawer tidak kembar dengan item lain di sekitarnya.
+- [ ] Tap item drawer membuka layar **R+ Gram / Pusat broadcast**.
+- [ ] Tidak ada lagi tab geser di tepi kanan maupun FAB R+ (entri hanya lewat drawer).
 - [ ] Tombol back ActionBar dan gesture back sama-sama berfungsi.
 
 ## 2. Tema & tampilan
@@ -100,7 +98,7 @@ Centang setiap baris; jika gagal, catat perangkat, versi Android, dan langkah re
 - [ ] Empty state tampil saat belum ada mention/balasan.
 - [ ] Kartu menampilkan nama chat, pengirim, waktu, dan isi pesan.
 - [ ] **Bersihkan semua** meminta konfirmasi lalu mengosongkan daftar.
-- [ ] Badge di FAB dan jumlah di Home ikut berubah.
+- [ ] Jumlah pesan di Home ikut berubah.
 
 ## 8. Notifikasi & service
 
