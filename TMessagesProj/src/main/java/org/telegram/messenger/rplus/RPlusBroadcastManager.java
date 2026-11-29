@@ -365,7 +365,7 @@ public final class RPlusBroadcastManager {
                     : null;
                 paused = true;
                 limitPaused = true;
-                pauseReason = "Telegram meminta jeda " + floodSeconds + " detik";
+                pauseReason = "R+ Gram meminta jeda " + floodSeconds + " detik";
                 RPlusStore.setLimitLock(
                     currentAccount,
                     System.currentTimeMillis() + floodSeconds * 1000L,

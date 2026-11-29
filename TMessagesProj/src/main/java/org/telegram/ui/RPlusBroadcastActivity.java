@@ -1996,7 +1996,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
                 if (limit) {
                     long remaining = RPlusStore.getLimitLockUntil(currentAccount) - System.currentTimeMillis();
                     notifyMessage(
-                        "Telegram membatasi pengiriman · coba lagi dalam " + formatRemaining(remaining),
+                        "R+ Gram membatasi pengiriman · coba lagi dalam " + formatRemaining(remaining),
                         true
                     );
                 } else {
