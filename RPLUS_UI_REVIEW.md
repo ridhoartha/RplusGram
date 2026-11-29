@@ -161,20 +161,31 @@ masih menyebut "tab sidebar tepi kanan" dan "badge di FAB" diperbarui.
    GCAST). Tidak ada perangkat.
 2. **Craft Score 0–100.** Tidak diterbitkan. Skor butuh `critique_score.py`
    dengan screenshot sebagai masukan; tanpa itu angkanya karangan.
-3. **Kompilasi.** Tidak ada build lokal (RAM ~677 MB bebas) dan belum ada run
-   CI untuk commit ini. Status: `not-run`.
-4. **Scrim panel.** Masih `0x66000000` hardcoded di `buildLayout()`. Belum
-   diukur dan belum dilihat; tidak diklaim "sesuai".
-5. **TalkBack** name/role/state per kontrol: `contentDescription` ada untuk
+3. **Kompilasi.** Tidak dijalankan lokal (RAM ~677 MB bebas). Build CI untuk
+   `b40e4d97d` **hijau** ([run 46244157250](https://github.com/ridhoartha/RplusGram/actions/runs/46244157250),
+   step "Build debug APK" + upload APK `success`), jadi kode ini terbukti
+   **compile**, bukan terbukti tampil. Menjalankan APK-nya di perangkat `not-run`.
+4. **Scrim panel.** Sudah diukur dan diganti di Fix #14: `0x66000000` (40 %,
+   2.85:1 — gagal) → `0x73000000` (45 %, 3.36:1), plus garis kartu `#8256E6`.
+   Angka itu dari perhitungan kontras, bukan dari piksel layar.
+5. **Ikon peluncur.** Fix #16 memasang `<foreground>` R+ 62dp di dalam safe
+   circle r 33dp dan mengganti glif "T" pada `<monochrome>` serta keenam varian
+   picker. Diverifikasi lewat parse XML + geometri + render vektor. Ikon
+   sebenarnya di launcher, themed icon Android 13+, dan label TalkBack-nya
+   `not-run`.
+6. **TalkBack** name/role/state per kontrol: `contentDescription` ada untuk
    tombol ikon, tetapi belum dijalankan dengan TalkBack.
-6. **Font scale 200 %** dan **RTL**: belum dijalankan.
-7. **Perilaku drag, animasi, dan responsivitas** panel: belum diamati.
-8. **Login flow**: bergantung pada `RPLUS_API_ID`/`RPLUS_API_HASH` (lihat
+7. **Font scale 200 %** dan **RTL**: belum dijalankan.
+8. **Perilaku drag, animasi, dan responsivitas** panel: belum diamati.
+9. **Login flow**: bergantung pada `RPLUS_API_ID`/`RPLUS_API_HASH` (lihat
    `RPLUS_LOGIN_SETUP.md`); belum diuji di perangkat.
 
 ## Langkah yang belum dikerjakan
 
 - TalkBack pass dan font scale 200 % / RTL untuk panel R+.
-- Ukur dan tentukan scrim panel (atau buktikan nilai sekarang benar).
+- Periksa ikon R+ di launcher sungguhan: bentuk adaptif (lingkaran, squircle,
+  kotak), themed icon Android 13+, dan label TalkBack ikon.
+- Varian `icon_2..6_launcher.xml` masih memakai aset Telegram; hanya dipakai
+  manifest release standalone, jadi belum jadi prioritas.
 - Jalankan APK hasil CI di perangkat, ambil tujuh screenshot, lalu baru terbitkan
   Craft Score dengan bukti.
