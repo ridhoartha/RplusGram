@@ -1,14 +1,22 @@
 # R+ Gram — rebrand UI/UX (fork Telegram Android)
-Status: BERJALAN · Service: TMessagesProj (Android app) · Diperbarui: 2026-11-29 16:35
+Status: BERJALAN · Service: TMessagesProj (Android app) · Diperbarui: 2026-11-29 17:50
 
 ## Sedang dikerjakan
-Fix #16 sudah di-commit (`2d9674f0e`) dan di-push. CI run **`46247811989`**
-sedang berjalan untuk SHA itu; langkah 1–5 hijau, langkah 6 "Cache native
-compiler" `in_progress` saat catatan ini ditulis. ETA ~40 menit karena NDK.
+Fix #17/#18/#19 sudah di-push (`7363e7bb3`) dan CI run **`46251945329`**
+sedang di step 11 ("Build debug APK") untuk SHA itu.
 
-Run sebelumnya `46244157250` (SHA `b40e4d97d`) **selesai hijau** — step 11
-"Build debug APK" dan step 13 "Upload debug APK" `success`. Kolom Deploy Fix
-#13/#14/#15 di changelog sudah diperbarui dengan URL run itu.
+**Fix #20 (belum di-commit, sengaja menunggu):** locale `ar` + `ko` masih
+memakai nama merek lama karena sapuan rebrand hanya mencari huruf Latin.
+Sudah diganti lokal: Arab 89 → 0, Korea 94 → 0, XML valid, placeholder utuh.
+Berkas: `values-ar/strings.xml`, `values-ko/strings.xml`, plus entri Fix #20 di
+changelog dan butir 14 di `RPLUS_UI_REVIEW.md`.
+
+**Jangan push apa pun selama `46251945329` berjalan** — `cancel-in-progress`
+membunuh build. `paths-ignore` tidak menyelamatkan push ini karena Fix #20
+menyentuh `res/`, bukan hanya `.md`.
+
+Run `46247811989` (SHA `2d9674f0e`, Fix #16) **hijau** 10:20Z — step 11 dan 13
+`success`, artefak 108.348.246 byte. Run `46244157250` (#13/#14/#15) juga hijau.
 
 Workflow memakai `concurrency: cancel-in-progress: true`; `paths-ignore`
 mencakup `**/*.md`, `docs/**`, `handoffs/**`, jadi commit dokumentasi tidak
@@ -44,25 +52,39 @@ membunuh build. **Push berkas kode membunuhnya.**
    (`markAsButton` untuk TalkBack), #19 (5 tombol teks: tinggi exact `dp(48)` →
    `WRAP_CONTENT`) **sudah diedit lokal, BELUM di-commit**. Menunggu
    `46247811989` selesai supaya push kode tidak membunuhnya (`cancel-in-progress`).
-4. [ ] Pantau `46247811989`. Hijau → kolom Deploy Fix #16 jadi `✅ CI GREEN <url>`
-   (tetap `not-run` untuk tampilan ikon di launcher).
-5. [ ] Sesudah run itu selesai: commit #17+#18+#19 (kode + changelog + review)
-   → push → run baru. Verifikasi hijau, lalu kolom Deploy ketiganya diisi.
+4. [x] `46247811989` **hijau** 10:20Z (step 11 build + 13 upload, artefak 108 MB);
+   kolom Deploy Fix #16 sudah `✅ CI GREEN`.
+5. [x] #17+#18+#19 di-commit `7363e7bb3` dan di-push → run **`46251945329`**
+   berjalan. Hijau → isi kolom Deploy #17/#18/#19.
 6. [ ] Merah → baca log step 11, satu fix minimal, satu push.
-7. [x] Sudah dikonfirmasi: `assembleAfatDebug` memakai
+6b. [ ] **Commit Fix #20** (`values-ar`, `values-ko`, changelog, review) sesudah
+   `46251945329` selesai — jangan sebelumnya. Lalu push → tunggu run baru hijau
+   → isi kolom Deploy Fix #20.
+7. [ ] **RTL — akar sudah ditemukan, belum diperbaiki.** `supportsRtl="false"`
+   (`AndroidManifest.xml:105`, `config/debug/AndroidManifest_SDK23.xml:36`)
+   membuat `Gravity.START/END` + `setMarginStart/End` jadi kiri/kanan, jadi
+   panel tak pernah bercermin. Percobaan membalik margin saja **sudah dicabut**
+   (bukan perbaikan: urutan anak horizontal tetap LTR → ikon menempel ke teks).
+   Butuh pembalikan urutan pandangan atau `layoutDirection` di root, dan wajib
+   diuji dengan bahasa Arab. Jangan commit tanpa uji itu.
+8. [x] Sudah dikonfirmasi: `assembleAfatDebug` memakai
    `TMessagesProj/config/debug/AndroidManifest_SDK23.xml`, yang menunjuk
    `@mipmap/ic_launcher` + `ic_launcher_round` → Fix #16 memang target CI.
-8. [ ] Prioritas berikutnya (nilai rendah): varian `icon_2..6_launcher.xml` di
+9. [ ] Prioritas berikutnya (nilai rendah): varian `icon_2..6_launcher.xml` di
    `TMessagesProj/src/main/res` masih aset Telegram, dan `icon_2/4_launcher_sa`
    masih memakai `mipmap/icon_foreground_sa` ("T"). Hanya dipakai manifest
    release standalone.
-9. [ ] Setelah user install APK: 7 screenshot (splash, login, chat list terang,
+10. [ ] Setelah user install APK: 7 screenshot (splash, login, chat list terang,
    chat list gelap, drawer, panel R+, komposer GCAST) → Craft Score.
-10. [ ] Sisa audit aksesibilitas: TalkBack name/role/state (role sudah di kode,
-    belum di perangkat), font scale 200 %, RTL.
+11. [ ] Sisa audit aksesibilitas: TalkBack name/role/state (role sudah di kode,
+    belum di perangkat) dan font scale 200 %.
 
 ## Jangan lakukan
-- Jangan push kode selama `46244157250` berjalan (membatalkan build 40 menit).
+- Jangan push kode selama CI berjalan (membatalkan build 40 menit).
+- Jangan menyapu nama merek hanya dengan pola Latin `Telegram` — locale Arab
+  dan Korea lolos begitu saja (Fix #20). Pakai pola per-aksara.
+- Jangan menyunting `values-*` untuk locale yang `isRemote()`/`isUnofficial()`:
+  resource itu tidak pernah dipakai, yang tampil langpack server.
 - Jangan klaim skor/screenshot/ikon "sudah berubah di perangkat" tanpa emulator.
 - Jangan regenerate `mipmap-*/ic_launcher*.png` (biner) — legacy PNG sudah R+,
   hanya resolusi rendah di mdpi.

@@ -185,6 +185,29 @@ melebihi kotak dan terpotong. Kelimanya diubah ke `WRAP_CONTENT`; target sentuh
 tetap 48dp karena lantai di `textButton()`/`primaryButton()` masih berlaku.
 **Tampilan pada font scale 200 % di perangkat tetap `not-run`.**
 
+### 14. Locale Arab & Korea: nama merek lama tersapu bersih (`verified-in-code`)
+
+Fix #20. Sapuan rebrand sebelumnya hanya mencari huruf Latin `Telegram`, jadi
+dua bahasa **bawaan** (`builtIn = true`, `pathToFile = null` di
+`LocaleController.loadLanguages()`) masih menampilkan nama lama:
+
+| Locale | Sebelum | Sesudah | Bukti |
+|---|---|---|---|
+| `ar` | 89 kemunculan `تيليجرام` / `تليجرام` di 77 string | **0** | parse XML, placeholder 396→396 |
+| `ko` | 94 kemunculan `텔레그램` di 83 string | **0** | parse XML, placeholder 375→375 |
+
+Tiga string Arab berimbuhan `لتيليجرام` ditulis ulang per-kunci (`إلى R+ Gram`),
+sisa yang sama memakai `لـ R+ Gram` supaya tidak lahir "لR+ Gram". Partikel
+Korea tetap sah karena "Gram" berakhiran konsonan ㅁ.
+
+Pembanding silang: 76/77 kunci Arab dan 77/83 kunci Korea punya padanan Inggris
+yang **sudah** berbunyi "R+ Gram", dan tidak ada kunci yang versi Inggrisnya
+masih "Telegram" — jadi tidak ada rujukan ke layanan Telegram asli yang ikut
+tertimpa. Yang sengaja dibiarkan: nama atribut `TelegramFeaturesUrl` dan URL
+`t.me/TelegramTips*`.
+
+**Render di perangkat dan bidi (Latin di tengah kalimat Arab) tetap `not-run`.**
+
 ## Belum terverifikasi (`not-run`) — ini yang belum boleh diklaim
 
 1. **Semua screenshot layar aplikasi** untuk tujuh layar yang diminta
@@ -209,15 +232,28 @@ tetap 48dp karena lantai di `textButton()`/`primaryButton()` masih berlaku.
    belum pernah dijalankan dengan TalkBack di perangkat.
 7. **Font scale 200 %**: akar masalah pemotongan label sudah diperbaiki di kode
    (butir 13) dan bisa diperiksa dengan `rg "dp\(48\)"`, tetapi hasil render-nya
-   belum dilihat. **RTL** belum dijalankan.
-8. **Perilaku drag, animasi, dan responsivitas** panel: belum diamati.
-9. **Login flow**: bergantung pada `RPLUS_API_ID`/`RPLUS_API_HASH` (lihat
+   belum dilihat.
+8. **RTL**: belum dijalankan, dan audit kode menemukan sebabnya —
+   `AndroidManifest.xml` mengunci `supportsRtl="false"`, sehingga
+   `Gravity.START/END` serta `setMarginStart/End` di panel R+ diresolusi sebagai
+   kiri/kanan dan tata letak tidak pernah bercermin. Pembalikan margin saja
+   **bukan** perbaikan: urutan anak di `LinearLayout` horizontal tetap
+   kiri-ke-kanan, jadi ikon akan menempel ke teks tanpa jarak. Perbaikan yang
+   benar butuh membalik urutan pandangan atau memakai `layoutDirection` di root —
+   keduanya harus diuji dengan bahasa Arab lebih dulu.
+9. **Perilaku drag, animasi, dan responsivitas** panel: belum diamati.
+10. **Login flow**: bergantung pada `RPLUS_API_ID`/`RPLUS_API_HASH` (lihat
    `RPLUS_LOGIN_SETUP.md`); belum diuji di perangkat.
+11. **Tampilan locale Arab & Korea.** Teksnya sudah benar di sumber (butir 14),
+   tetapi bagaimana Latin "R+ Gram" mengalir di tengah kalimat Arab (bidi) dan
+   bagaimana partikel Korea terbaca belum dilihat.
 
 ## Langkah yang belum dikerjakan
 
 - TalkBack pass (verifikasi butir 12 di perangkat) dan font scale 200 % / RTL
   untuk panel R+.
+- Render locale Arab & Korea di perangkat (butir 14): bidi Latin di dalam
+  kalimat Arab dan partikel Korea.
 - Konfirmasi ke pemilik aplikasi: apakah ada kanal tips/merek R+ sendiri untuk
   menggantikan tautan `TelegramTips*` (butir 11).
 - Periksa ikon R+ di launcher sungguhan: bentuk adaptif (lingkaran, squircle,
