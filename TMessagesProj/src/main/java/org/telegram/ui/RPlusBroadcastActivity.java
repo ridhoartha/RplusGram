@@ -612,9 +612,12 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
 
         TLRPC.User self = MessagesController.getInstance(currentAccount)
             .getUser(UserConfig.getInstance(currentAccount).getClientUserId());
-        String name = self != null ? UserObject.getUserName(self) : "Akun Telegram";
+        // This placeholder is painted on screen when the profile has not loaded
+        // yet, so it must carry the app's own name. It used to read
+        // "Akun Telegram", which is the one place the old brand still surfaced.
+        String name = self != null ? UserObject.getUserName(self) : "Akun R+ Gram";
         if (TextUtils.isEmpty(name)) {
-            name = "Akun Telegram";
+            name = "Akun R+ Gram";
         }
 
         BackupImageView avatar = new BackupImageView(this);
