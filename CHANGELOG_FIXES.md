@@ -1,6 +1,12 @@
 # R+ Gram — Catatan Perbaikan
 
 <!-- ENTRI BARU DI BAWAH BARIS INI -->
+### Fix #14 — Panel R+ Bukan Kartu Melayang: Scrim Cuma Sebesar Kotak Dialog
+
+| Tanggal | File | Masalah | Akar | Fix | Verifikasi | Pelajaran | Log Keyword | Deploy |
+|---|---|---|---|---|---|---|---|---|
+| 2026-11-29 | `AndroidManifest.xml`, `values/styles.xml`, `values-v21/styles.xml`, `RPlusBroadcastActivity.java` | Panel R+ terbaca seperti geseran fullscreen di atas halaman hitam, bukan kartu yang melayang di atas daftar chat — persis gejala yang dilarang di kriteria sukses. | `RPlusBroadcastActivity` memakai `@style/Theme.TMessages.Transparent`, yang berisi `windowIsFloating=true`. Window floating diukur wrap-content, jadi decor menyusut ke lebar minimum dialog; scrim `MATCH_PARENT` hanya menutupi kotak kecil itu, bukan layar. Saat kartu bertema gelap, tepi kartu bahkan tidak terlihat. | Style turunan baru `Theme.TMessages.Transparent.Fullscreen` (parent `Theme.TMessages.Transparent`, `windowIsFloating=false`) dipakai khusus activity ini. Preseden di repo: `TransparentDialogNoAnimation` memakai kombinasi `windowIsFloating=false` + `windowIsTranslucent=true`. Scrim `0x66000000` (40 %, efek 2.85:1 pada latar putih) dinaikkan ke `0x73000000` (45 %, 3.36:1). Kartu gelap diberi garis 1dp `#8256E6`. | `measured` via `ui_audit.py contrast`: tepi kartu putih vs scrim 40 % = **2.85:1** (gagal), vs scrim 45 % = **3.36:1** (lulus ambang grafis). Kartu gelap `#201832` vs latar tergelapkan = **1.15:1** (gagal) → dengan garis `#8256E6` = **3.57:1** vs kartu dan **4.42:1** vs latar. `verified-in-code`: manifest menunjuk style baru. **Belum dijalankan di perangkat — `not-run`.** | `windowIsFloating` membatalkan `MATCH_PARENT` tanpa error; gejalanya terlihat sebagai "scrim tidak menutupi layar", bukan sebagai warning. Kode Telegram sendiri memanggil `setLayout(MATCH_PARENT, MATCH_PARENT)` untuk kasus serupa (`ChatActivityEnterView`, sender-select popup) — itu petunjuk bahwa style floating tidak pernah full-bleed. | `windowIsFloating`, `Theme.TMessages.Transparent.Fullscreen`, `SCRIM_COLOR`, `sheetBorderColor` | ⏳ PENDING verifikasi • MENUNGGU CI |
+
 ### Fix #13 — Brand Mark Missing from Splash, Notification and Drawer, Plus Unmeasured Contrast
 
 | Tanggal | File | Masalah | Akar | Fix | Verifikasi | Pelajaran | Log Keyword | Deploy |

@@ -126,6 +126,10 @@
         <item name="android:windowActionBar">false</item>
     </style>
 
+    <style name="Theme.TMessages.Transparent.Fullscreen" parent="Theme.TMessages.Transparent">
+        <item name="android:windowIsFloating">false</item>
+    </style>
+
     <style name="Theme.TMessages.TransparentWithAlerts" parent="Theme.TMessages">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

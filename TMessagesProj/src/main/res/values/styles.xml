@@ -62,6 +62,23 @@
         <item name="android:windowActionBar">false</item>
     </style>
 
+    <!--
+        Same transparency as Theme.TMessages.Transparent, but measured
+        full-screen instead of wrap-content. windowIsFloating=true is what makes
+        windowIsTranslucent work, yet it also makes the decor wrap its content:
+        a sibling activity that needs a full-bleed scrim ends up as a small
+        floating box. Telegram's own dialogs hit the same wall and call
+        setLayout(MATCH_PARENT, MATCH_PARENT) before showing
+        (ChatActivityEnterView, sender-select popup).
+
+        R+ Broadcast uses this so its scrim covers the screen and the sheet
+        reads as a card on top of the chat list, not a fullscreen panel on a
+        black page.
+    -->
+    <style name="Theme.TMessages.Transparent.Fullscreen" parent="Theme.TMessages.Transparent">
+        <item name="android:windowIsFloating">false</item>
+    </style>
+
     <style name="Theme.TMessages.TransparentWithAlerts" parent="Theme.TMessages">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

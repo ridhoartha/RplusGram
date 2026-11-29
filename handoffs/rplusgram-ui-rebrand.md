@@ -1,13 +1,35 @@
 # R+ Gram — rebrand UI/UX (fork Telegram Android)
-Status: BERJALAN · Service: TMessagesProj (Android app) · Diperbarui: 2026-11-29
+Status: BERJALAN · Service: TMessagesProj (Android app) · Diperbarui: 2026-11-29 14:59
 
 ## Sedang dikerjakan
-Perbaikan kontras, radius, dan target sentuh panel R+ sudah ditulis tapi belum
-pernah dijalankan di perangkat. Tidak ada APK yang pernah di-install di sesi ini,
-jadi semua bukti di bawah berlabel `verified-in-code` / `measured`, bukan
+Commit `192e37425` sudah di-push ke `origin/rplusgram-dev`; CI run
+`46240446812` sedang berjalan. APK belum pernah di-install di perangkat, jadi
+semua bukti di bawah masih berlabel `verified-in-code` / `measured`, bukan
 `observed`.
 
+Perbaikan lanjutan (Fix #14) sudah ada di working tree dan **belum di-commit**:
+akar "panel terlihat seperti geseran fullscreen" ternyata `windowIsFloating=true`
+pada style `Theme.TMessages.Transparent`, sehingga scrim tidak menutupi layar.
+
 ## Status terakhir (apa yang sudah terbukti)
+- `measured` (temuan baru, Fix #14): tepi kartu putih di atas scrim lama 40 %
+  hanya **2.85:1**; kartu gelap `#201832` di atas latar tergelapkan cuma
+  **1.15:1** — jadi kartu memang tidak terbaca "melayang". Sesudah scrim 45 %
+  jadi 3.36:1, dan garis 1dp `#8256E6` memberi 3.57:1 (vs kartu) / 4.42:1
+  (vs latar).
+- `verified-in-code` akar masalah: `RPlusBroadcastActivity` memakai style
+  `Theme.TMessages.Transparent` yang `windowIsFloating=true` → decor diukur
+  wrap-content, scrim `MATCH_PARENT` hanya menutupi kotak dialog. Preseden di
+  repo: `TransparentDialogNoAnimation` = `windowIsFloating=false` +
+  `windowIsTranslucent=true`; Telegram sendiri memanggil
+  `setLayout(MATCH_PARENT, MATCH_PARENT)` untuk kasus serupa.
+- `verified-in-code` fix: style baru `Theme.TMessages.Transparent.Fullscreen`
+  di `values/styles.xml` **dan** `values-v21/styles.xml`, dipakai manifest
+  activity R+. Scrim jadi `SCRIM_COLOR = 0x73000000`; `applyPanelTheme()`
+  menggambar stroke 1dp lewat `sheetBorderColor()` (hanya saat kartu gelap).
+- `automated-pass` — commit `192e37425` terkirim: `e31d28565..192e37425`,
+  working tree bersih. CI: https://github.com/ridhoartha/RplusGram/actions/runs/46240446812
+  (SHA sama; status `in_progress` saat catatan ini ditulis).
 - `not-run` SEMUA screenshot & Craft Score: tidak ada `/dev/kvm`, `adb`,
   `emulator`; 2 vCPU / ~677 MB bebas.
 - `measured` tanda R+ dari `rplusapp.jpg`: 6 subpath, pathData 3254 char,
@@ -54,9 +76,14 @@ jadi semua bukti di bawah berlabel `verified-in-code` / `measured`, bukan
 7. [x] Paritas terang/gelap panel R+ — semua pasangan ≥4.5.
 8. [x] Tulis kritik berlabel bukti + bagian "Not verified" (`RPLUS_UI_REVIEW.md`).
 9. [ ] Entri `CHANGELOG_FIXES.md` (status `PENDING verifikasi`).
-10. [ ] Satu commit bersih + push, lalu catat URL run CI.
+10. [x] Commit `192e37425` + push. Sisa: pantau CI run `46240446812`; begitu
+    hijau, ubah kolom Deploy di Fix #13 jadi `✅ CI GREEN <url>` (tetap bukan
+    verifikasi perangkat) lalu perbarui file ini.
 11. [ ] Belum dikerjakan: TalkBack name/role/state per kontrol, font scale 200 %,
     RTL, dan scrim panel (`0x66000000` masih hardcoded, belum diukur).
+    → scrim SUDAH diukur & diganti di Fix #14; sisa: TalkBack, font scale, RTL.
+12. [ ] Commit + push Fix #14 (style Fullscreen, scrim 45 %, garis tepi kartu
+    gelap), lalu pastikan CI hijau dan kolom Deploy Fix #14 diperbarui.
 
 ## Jangan lakukan
 - Jangan klaim skor atau screenshot tanpa emulator.

@@ -100,6 +100,13 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     /** WCAG 1.4.11 floor for icon-only graphics. */
     private static final double MIN_GRAPHICS_CONTRAST = 3.0;
 
+    /**
+     * 45 % black. At 40 % the white sheet cleared only 2.85:1 against the white
+     * chat list behind it; 45 % leaves #8C8C8C there, which is 3.36:1 and reads
+     * as a lifted card instead of a colour change.
+     */
+    private static final int SCRIM_COLOR = 0x73000000;
+
     private RPlusBroadcastManager broadcastManager;
     private FrameLayout rootView;
     private FrameLayout card;
@@ -196,6 +203,9 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
             | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        // @style/Theme.TMessages.Transparent.Fullscreen is what keeps the decor
+        // full-bleed; the plain Transparent style is windowIsFloating=true,
+        // which measures wrap-content and turns the scrim into a small box.
         AndroidUtilities.enableEdgeToEdge(window);
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
@@ -205,7 +215,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         setContentView(rootView);
 
         View scrim = new View(this);
-        scrim.setBackgroundColor(0x66000000);
+        scrim.setBackgroundColor(SCRIM_COLOR);
         scrim.setOnClickListener(v -> closePanel());
         rootView.addView(scrim, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -215,13 +225,6 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         card = new FrameLayout(this);
         card.setElevation(dp(24));
         card.setClipToOutline(true);
-        GradientDrawable cardBackground = new GradientDrawable();
-        cardBackground.setColor(color(Theme.key_windowBackgroundWhite));
-        // Concentric with the inner cards: the body is inset by 16dp and
-        // newCard() draws 12dp corners, so the sheet needs 12 + 16 = 28dp.
-        // At 18dp the step read as 2dp — visibly not the same system.
-        cardBackground.setCornerRadius(dp(SHEET_CORNER_RADIUS));
-        card.setBackground(cardBackground);
 
         int cardWidth = Math.min(AndroidUtilities.displaySize.x - dp(40), dp(400));
         cardHeightPx = Math.max(dp(320), (int) (AndroidUtilities.displaySize.y * 0.74f));
@@ -231,6 +234,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             Gravity.CENTER
         );
         rootView.addView(card, cardParams);
+        applyPanelTheme();
 
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -2314,9 +2318,27 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         if (card != null) {
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(color(Theme.key_windowBackgroundWhite));
+            // Concentric with the inner cards: the body is inset by 16dp and
+            // newCard() draws 12dp corners, so the sheet needs 12 + 16 = 28dp.
+            // At 18dp the step read as 2dp — visibly not the same system.
             bg.setCornerRadius(dp(SHEET_CORNER_RADIUS));
+            int border = sheetBorderColor();
+            if (border != 0) {
+                bg.setStroke(dp(1), border);
+            }
             card.setBackground(bg);
         }
+    }
+
+    /**
+     * The dark sheet (#201832) sits only 1.15:1 from the scrimmed chat list, so
+     * its edge vanished and the panel read as a black fullscreen overlay. One
+     * dp of #8256E6 measures 3.57:1 against the sheet and 4.42:1 against the
+     * dimmed backdrop, which is enough to draw the silhouette. Light mode
+     * needs nothing: the 45 % scrim already leaves white at 3.36:1.
+     */
+    private int sheetBorderColor() {
+        return luminance(color(Theme.key_windowBackgroundWhite)) < 0.5 ? 0xff8256e6 : 0;
     }
 
     private int dp(float value) {
