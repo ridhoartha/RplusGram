@@ -529,7 +529,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 setVisibility(GONE);
             }
         });
-        RPlusPanelLauncher.attach(this, frameLayout);
         RPlusMessageAlerts.install();
         setupActionBarLayout();
         drawerLayoutContainer.setParentActionBarLayout(actionBarLayout);

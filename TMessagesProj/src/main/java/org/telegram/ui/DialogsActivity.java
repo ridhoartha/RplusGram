@@ -13394,6 +13394,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
             presentFragment(new ChatActivity(args));
         });
+        io.add(R.drawable.send_plane_24, getString(R.string.RPlusBroadcast), () -> {
+            int account = UserConfig.selectedAccount;
+            if (!UserConfig.isValidAccount(account) || !UserConfig.getInstance(account).isClientActivated()) {
+                return;
+            }
+            io.dismiss();
+            if (activity != null) {
+                try {
+                    activity.startActivity(new Intent(activity, RPlusBroadcastActivity.class)
+                        .putExtra(RPlusBroadcastActivity.EXTRA_ACCOUNT, account)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            }
+        });
         if (ApplicationLoader.applicationLoaderInstance != null) {
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
         }
