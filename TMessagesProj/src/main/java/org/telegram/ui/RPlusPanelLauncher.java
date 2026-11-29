@@ -212,7 +212,7 @@ public final class RPlusPanelLauncher {
             return;
         }
         source.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        source.animate().scaleX(.95f).scaleY(.95f).setDuration(70).withEndAction(() -> {
+        source.animate().scaleX(.96f).scaleY(.96f).setDuration(70).withEndAction(() -> {
             source.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
             try {
                 activity.startActivity(new Intent(activity, RPlusBroadcastActivity.class)

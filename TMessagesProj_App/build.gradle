@@ -78,10 +78,9 @@ android {
 
     buildTypes {
         debug {
-            debuggable true
+            debuggable false
             jniDebuggable = !rplusFastDebug
             signingConfig signingConfigs.debug
-            applicationIdSuffix ".beta"
             minifyEnabled false
             shrinkResources false
             multiDexEnabled true
