@@ -35,7 +35,7 @@
     <string name="SentSmsCode">We hebben een sms met een activeringscode verzonden naar je telefoon **%1$s**.</string>
     <string name="SentAppCode">We hebben de code naar de **R+ Gram**-app op je andere apparaat verzonden.</string>
     <string name="SentAppCodeWithPhone">We hebben de code naar de **R+ Gram-app** voor %1$s op je andere apparaat gestuurd.</string>
-    <string name="SentAppCodeTitle">Controleer je R+ Gramberichten</string>
+    <string name="SentAppCodeTitle">Controleer je R+ Gram-berichten</string>
     <string name="SentFragmentCode">Ga naar Anonymous Numbers op Fragment om de code voor %1$s te verkrijgen.</string>
     <string name="SentSmsCodeTitle">Code invoeren</string>
     <string name="OpenFragment">Fragment openen</string>
@@ -443,7 +443,7 @@
     <string name="TelegramFAQ">Veelgestelde vragen</string>
     <string name="TelegramFaq">Veelgestelde vragen</string>
     <string name="TelegramFeatures">R+ Gram-functies</string>
-    <string name="TelegramFeaturesUrl">https://t.me/R+ GramTips</string>
+    <string name="TelegramFeaturesUrl">https://t.me/TelegramTips</string>
     <string name="AddAccount">Account toevoegen</string>
     <string name="SelectAccount">Account kiezen</string>
     <string name="TelegramFaqUrl">https://telegram.org/faq</string>

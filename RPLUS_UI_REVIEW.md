@@ -154,6 +154,37 @@ juga oleh `applyPanelTheme()`.
 dokumen. Entry point R+ hanya dari drawer. File dihapus; `RPLUS_UI_QA.md` yang
 masih menyebut "tab sidebar tepi kanan" dan "badge di FAB" diperbarui.
 
+### 11. Tautan "Fitur" berfungsi lagi (`measured`, `verified-in-code`)
+
+Penggantian massal "Telegram" → "R+ Gram" merusak delapan nilai
+`TelegramFeaturesUrl` menjadi `t.me/R+ GramTips*`. Username Telegram tidak boleh
+mengandung spasi atau `+`.
+
+- `measured`: `https://t.me/R+%20GramTips` → **302 ke `//telegram.org/`**, jadi
+  menu "Fitur" mendarat di halaman depan Telegram, bukan kanal tips.
+- Kedelapan handle upstream (`TelegramTips`, `…TipsDE`, `…TipsES`, `…TipsIT`,
+  `…TipsKo`, `…TipsBR`, `…TipsAR/128`) → **200** dengan `og:title` nyata.
+- `@RPlusGramTips` sengaja **tidak** dipakai: 200 tetapi `og:description` kosong,
+  pola yang sama dengan handle tak terpakai — kanal milik pemilik aplikasi belum
+  dikonfirmasi, jadi tidak ditebak.
+
+### 12. Peran TalkBack untuk baris panel (`verified-in-code`)
+
+Baris "Tema", "Jeda antar-chat", "Bersihkan semua", dan baris blacklist adalah
+`LinearLayout` dengan `setOnClickListener`, jadi pembaca layar menyebutnya teks
+statis. Helper `markAsButton()` menaikkan node ke `android.widget.Button`, mengisi
+`contentDescription` gabungan, dan menyembunyikan keturunan agar tidak dibaca dua
+kali. Lima titik panggilan. Pengumuman sebenarnya di TalkBack **`not-run`**.
+
+### 13. Label tombol tidak terpotong pada font 200 % (`verified-in-code`)
+
+Lima tombol teks ("Lanjutkan", "Batalkan", "Hapus", "Muat ulang target", dan
+"Batalkan" jadwal) dipasang dengan tinggi exact `dp(48)`. Tinggi exact
+**membatalkan** `setMinHeight(48dp)`, jadi saat font diperbesar ke 28sp teksnya
+melebihi kotak dan terpotong. Kelimanya diubah ke `WRAP_CONTENT`; target sentuh
+tetap 48dp karena lantai di `textButton()`/`primaryButton()` masih berlaku.
+**Tampilan pada font scale 200 % di perangkat tetap `not-run`.**
+
 ## Belum terverifikasi (`not-run`) — ini yang belum boleh diklaim
 
 1. **Semua screenshot layar aplikasi** untuk tujuh layar yang diminta
@@ -173,16 +204,22 @@ masih menyebut "tab sidebar tepi kanan" dan "badge di FAB" diperbarui.
    picker. Diverifikasi lewat parse XML + geometri + render vektor. Ikon
    sebenarnya di launcher, themed icon Android 13+, dan label TalkBack-nya
    `not-run`.
-6. **TalkBack** name/role/state per kontrol: `contentDescription` ada untuk
-   tombol ikon, tetapi belum dijalankan dengan TalkBack.
-7. **Font scale 200 %** dan **RTL**: belum dijalankan.
+6. **TalkBack** name/role/state per kontrol: role tombol untuk baris panel sudah
+   ada di kode (butir 12), `contentDescription` ada untuk tombol ikon, tetapi
+   belum pernah dijalankan dengan TalkBack di perangkat.
+7. **Font scale 200 %**: akar masalah pemotongan label sudah diperbaiki di kode
+   (butir 13) dan bisa diperiksa dengan `rg "dp\(48\)"`, tetapi hasil render-nya
+   belum dilihat. **RTL** belum dijalankan.
 8. **Perilaku drag, animasi, dan responsivitas** panel: belum diamati.
 9. **Login flow**: bergantung pada `RPLUS_API_ID`/`RPLUS_API_HASH` (lihat
    `RPLUS_LOGIN_SETUP.md`); belum diuji di perangkat.
 
 ## Langkah yang belum dikerjakan
 
-- TalkBack pass dan font scale 200 % / RTL untuk panel R+.
+- TalkBack pass (verifikasi butir 12 di perangkat) dan font scale 200 % / RTL
+  untuk panel R+.
+- Konfirmasi ke pemilik aplikasi: apakah ada kanal tips/merek R+ sendiri untuk
+  menggantikan tautan `TelegramTips*` (butir 11).
 - Periksa ikon R+ di launcher sungguhan: bentuk adaptif (lingkaran, squircle,
   kotak), themed icon Android 13+, dan label TalkBack ikon.
 - Varian `icon_2..6_launcher.xml` masih memakai aset Telegram; hanya dipakai

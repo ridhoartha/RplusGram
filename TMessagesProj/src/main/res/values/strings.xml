@@ -2488,7 +2488,7 @@
     <string name="TelegramFAQ">R+ Gram FAQ</string>
     <string name="TelegramFaq">R+ Gram FAQ</string>
     <string name="TelegramFeatures">R+ Gram Features</string>
-    <string name="TelegramFeaturesUrl">https://t.me/R+ GramTips</string>
+    <string name="TelegramFeaturesUrl">https://t.me/TelegramTips</string>
     <string name="AddAccount">Add Account</string>
     <string name="SwitchAccountHint">"Long tap to switch accounts"</string>
     <string name="SelectAccount">Select Account</string>

@@ -23,6 +23,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -722,14 +723,16 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         );
         controls.addView(pauseResumeButton, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            dp(48)
+            ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
         View spacer = new View(this);
         controls.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
 
         controls.addView(textButton("Batalkan", danger(), this::confirmCancelBroadcast),
-            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+            new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         card.addView(controls);
         activeCard = card;
@@ -1041,7 +1044,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             reload.setPadding(0, 0, 0, 0);
             LinearLayout.LayoutParams reloadParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(48)
+                ViewGroup.LayoutParams.WRAP_CONTENT
             );
             reloadParams.topMargin = dp(4);
             info.addView(reload, reloadParams);
@@ -1457,9 +1460,10 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         TextView remove = textButton("Hapus", danger(), () -> confirmRemovePeer(peer, isGroup));
         row.addView(remove, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            dp(48)
+            ViewGroup.LayoutParams.WRAP_CONTENT
         ));
         row.setOnClickListener(v -> confirmRemovePeer(peer, isGroup));
+        markAsButton(row, peerName + ", Hapus");
         return row;
     }
 
@@ -1564,7 +1568,9 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
                     showScreen(SCREEN_HISTORY);
                 }
             )),
-            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48))
+            new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT)
         );
         return card;
     }
@@ -1833,6 +1839,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
 
         if (action != null) {
             row.setOnClickListener(v -> action.run());
+            markAsButton(row, joinLabels(title, subtitle, value));
         }
         return row;
     }
@@ -1933,6 +1940,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             rounded(0xffffffff, 12)
         ));
         button.setOnClickListener(v -> action.run());
+        markAsButton(button, null);
         button.setMinHeight(dp(48));
         return button;
     }
@@ -1951,6 +1959,7 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         box.addView(icon, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
         box.setOnClickListener(v -> action.run());
+        markAsButton(box, contentDescription);
         return box;
     }
 
@@ -1965,7 +1974,57 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         button.setMinimumHeight(dp(48));
         button.setBackground(ripple(null));
         button.setOnClickListener(v -> action.run());
+        markAsButton(button, null);
         return button;
+    }
+
+    /**
+     * Rows and cards here are plain {@link LinearLayout}/{@link FrameLayout} instances, so
+     * TalkBack announces them as static text even though a tap runs an action. Promoting the
+     * node to {@code android.widget.Button} makes the role discoverable. When the container has
+     * no text of its own, {@code label} becomes its single merged announcement and the child
+     * views stop being separate focus stops, so nothing is read twice.
+     */
+    private void markAsButton(View view, CharSequence label) {
+        if (!TextUtils.isEmpty(label)) {
+            view.setContentDescription(label);
+        }
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        if (view instanceof ViewGroup) {
+            hideDescendantsFromAccessibility((ViewGroup) view);
+        }
+        view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName("android.widget.Button");
+                info.setClickable(true);
+            }
+        });
+    }
+
+    private void hideDescendantsFromAccessibility(ViewGroup group) {
+        for (int i = 0, n = group.getChildCount(); i < n; i++) {
+            View child = group.getChildAt(i);
+            child.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            if (child instanceof ViewGroup) {
+                hideDescendantsFromAccessibility((ViewGroup) child);
+            }
+        }
+    }
+
+    private CharSequence joinLabels(CharSequence... parts) {
+        StringBuilder out = new StringBuilder();
+        for (CharSequence part : parts) {
+            if (TextUtils.isEmpty(part)) {
+                continue;
+            }
+            if (out.length() > 0) {
+                out.append(", ");
+            }
+            out.append(part);
+        }
+        return out;
     }
 
     private void showConfirm(CharSequence title, CharSequence message,
