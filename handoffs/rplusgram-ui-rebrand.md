@@ -1,19 +1,18 @@
 # R+ Gram — rebrand UI/UX (fork Telegram Android)
-Status: BERJALAN · Service: TMessagesProj (Android app) · Diperbarui: 2026-11-29 17:50
+Status: BERJALAN · Service: TMessagesProj (Android app) · Diperbarui: 2026-11-29 19:12
 
 ## Sedang dikerjakan
-Fix #17/#18/#19 sudah di-push (`7363e7bb3`) dan CI run **`46251945329`**
-sedang di step 11 ("Build debug APK") untuk SHA itu.
+Run **`46251945329`** (`7363e7bb3`, Fix #17/#18/#19) **HIJAU** 11:11Z: step 11
+build + 13 upload `success`, artefak 108.349.827 byte, durasi 49,1 menit.
+Kolom Deploy #17/#18/#19 sudah diisi URL run itu.
 
-**Fix #20 (belum di-commit, sengaja menunggu):** locale `ar` + `ko` masih
-memakai nama merek lama karena sapuan rebrand hanya mencari huruf Latin.
-Sudah diganti lokal: Arab 89 → 0, Korea 94 → 0, XML valid, placeholder utuh.
-Berkas: `values-ar/strings.xml`, `values-ko/strings.xml`, plus entri Fix #20 di
-changelog dan butir 14 di `RPLUS_UI_REVIEW.md`.
+Fix #20 di-commit `0ef25c57e`, di-push 11:13Z, run **`46256190329`**
+**HIJAU** 12:10Z — step 11 + 13 `success`, artefak 108.349.809 byte, durasi
+55,6 menit. Kolom Deploy Fix #20 sudah `✅ CI GREEN`.
 
-**Jangan push apa pun selama `46251945329` berjalan** — `cancel-in-progress`
-membunuh build. `paths-ignore` tidak menyelamatkan push ini karena Fix #20
-menyentuh `res/`, bukan hanya `.md`.
+Catatan `paths-ignore`: run dibatalkan hanya bila **semua** berkas cocok
+pola `**/*.md`/`handoffs/**`; bila satu saja (`res/*.xml`) tidak cocok,
+build tetap jalan. Dua `strings.xml` di Fix #20 memicu run.
 
 Run `46247811989` (SHA `2d9674f0e`, Fix #16) **hijau** 10:20Z — step 11 dan 13
 `success`, artefak 108.348.246 byte. Run `46244157250` (#13/#14/#15) juga hijau.
@@ -50,16 +49,14 @@ membunuh build. **Push berkas kode membunuhnya.**
 2. [x] Fix #16 di-commit (`2d9674f0e`) dan di-push → run `46247811989`.
 3. [x] Fix #17 (8 URL `TelegramFeaturesUrl` + `SentAppCodeTitle` nl), #18
    (`markAsButton` untuk TalkBack), #19 (5 tombol teks: tinggi exact `dp(48)` →
-   `WRAP_CONTENT`) **sudah diedit lokal, BELUM di-commit**. Menunggu
-   `46247811989` selesai supaya push kode tidak membunuhnya (`cancel-in-progress`).
+   `WRAP_CONTENT`) di-commit `7363e7bb3`, run `46251945329` **hijau** 11:11Z.
 4. [x] `46247811989` **hijau** 10:20Z (step 11 build + 13 upload, artefak 108 MB);
    kolom Deploy Fix #16 sudah `✅ CI GREEN`.
-5. [x] #17+#18+#19 di-commit `7363e7bb3` dan di-push → run **`46251945329`**
-   berjalan. Hijau → isi kolom Deploy #17/#18/#19.
+5. [x] #17+#18+#19 hijau; kolom Deploy ketiganya sudah `✅ CI GREEN`.
 6. [ ] Merah → baca log step 11, satu fix minimal, satu push.
-6b. [ ] **Commit Fix #20** (`values-ar`, `values-ko`, changelog, review) sesudah
-   `46251945329` selesai — jangan sebelumnya. Lalu push → tunggu run baru hijau
-   → isi kolom Deploy Fix #20.
+6b. [ ] Fix #20 di-commit `0ef25c57e`, di-push, run `46256190329` berjalan.
+   Pendek: pantau → hijau = isi kolom Deploy Fix #20 (`✅ CI GREEN <url>`,
+   tampilan perangkat tetap `not-run`); merah = baca log step 11.
 7. [ ] **RTL — akar sudah ditemukan, belum diperbaiki.** `supportsRtl="false"`
    (`AndroidManifest.xml:105`, `config/debug/AndroidManifest_SDK23.xml:36`)
    membuat `Gravity.START/END` + `setMarginStart/End` jadi kiri/kanan, jadi
@@ -85,6 +82,23 @@ membunuh build. **Push berkas kode membunuhnya.**
   dan Korea lolos begitu saja (Fix #20). Pakai pola per-aksara.
 - Jangan menyunting `values-*` untuk locale yang `isRemote()`/`isUnofficial()`:
   resource itu tidak pernah dipakai, yang tampil langpack server.
+
+## Temuan yang SENGAJA tidak diubah (jangan "perbaiki" tanpa konfirmasi)
+- `TelegramFeaturesUrl` (8 nilai) → `t.me/TelegramTips*`. Handle `@RPlusGramTips`
+  ada tapi kosong; menunggu pemilik memutuskan apakah punya kanal sendiri.
+- `LoginActivity.java:1291/1294` — email bantuan berbunyi "But Telegram says
+  it's banned" dan dikirim ke `recover@telegram.org` / `login@stel.com`.
+  Pembatasan memang datang dari server Telegram; mengganti jadi "R+ Gram"
+  akan menyesatkan staf support.
+- `values/strings.xml`: `SponsoredMessageInfo2Description1`,
+  `AskAQuestionInfo`, `AuthAnotherClientInfo1` sudah berbunyi "R+ Gram" tetapi
+  tautannya ke `telegram.org/privacy`, `telegram.org/faq`,
+  `getdesktop.telegram.org` (ketiganya `measured` 200). Belum ada halaman
+  pengganti milik R+; butuh keputusan pemilik.
+- 63 string Java lain ("Telegram"/"텔레그램") hampir semua token teknis —
+  `TelegramWebviewProxy`, user-agent, folder `Telegram/` di storage,
+  `TelegramConnectionService`. Mengubahnya memutus integrasi mini-app dan
+  membuat media lama tidak ditemukan.
 - Jangan klaim skor/screenshot/ikon "sudah berubah di perangkat" tanpa emulator.
 - Jangan regenerate `mipmap-*/ic_launcher*.png` (biner) — legacy PNG sudah R+,
   hanya resolusi rendah di mdpi.
