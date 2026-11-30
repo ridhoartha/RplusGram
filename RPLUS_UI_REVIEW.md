@@ -256,6 +256,13 @@ tertimpa. Yang sengaja dibiarkan: nama atribut `TelegramFeaturesUrl` dan URL
   kalimat Arab dan partikel Korea.
 - Konfirmasi ke pemilik aplikasi: apakah ada kanal tips/merek R+ sendiri untuk
   menggantikan tautan `TelegramTips*` (butir 11).
+- Konfirmasi ke pemilik aplikasi: tiga teks yang sudah berbunyi "R+ Gram" masih
+  menautkan dokumentasi milik Telegram — `telegram.org/privacy` (butir
+  `SponsoredMessageInfo2Description1`), `telegram.org/faq` (`AskAQuestionInfo`)
+  dan `getdesktop.telegram.org` (`AuthAnotherClientInfo1`). Ketiganya masih
+  `measured` HTTP 200, jadi tautannya hidup; hanya belum ada halaman pengganti
+  milik R+ Gram. Mengganti ke halaman kosong akan lebih buruk daripada
+  membiarkannya.
 - Periksa ikon R+ di launcher sungguhan: bentuk adaptif (lingkaran, squircle,
   kotak), themed icon Android 13+, dan label TalkBack ikon.
 - Varian `icon_2..6_launcher.xml` masih memakai aset Telegram; hanya dipakai
