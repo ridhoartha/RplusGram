@@ -154,8 +154,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public View createView(Context context) {
-        logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo).mutate();
-        logoDrawable.setBounds(0, dp(8.666f), dp(115), dp(35));
+        logoDrawable = context.getResources().getDrawable(R.drawable.rplus_mark).mutate();
+        logoDrawable.setBounds(0, dp(8.666f), dp(40), dp(48.666f));
         titles[0] = LocaleController.getString(R.string.Page1Title);
 
 
