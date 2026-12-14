@@ -16,6 +16,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
@@ -66,6 +67,9 @@ public final class RPlusBroadcastManager {
     private long startedAt;
     private long finishedAt;
     private String text;
+    private RPlusMedia media;
+    private TLRPC.InputMedia inputMedia;
+    private boolean preparingMedia;
     private String currentTarget;
     private String pauseReason;
     private int retryTargetIndex = -1;
@@ -159,7 +163,14 @@ public final class RPlusBroadcastManager {
     }
 
     public synchronized boolean start(int mode, String text, ArrayList<TLRPC.MessageEntity> entities) {
-        if (running || TextUtils.isEmpty(text) || RPlusStore.isLimitLocked(currentAccount)) {
+        return start(mode, text, entities, null);
+    }
+
+    public synchronized boolean start(int mode, String text, ArrayList<TLRPC.MessageEntity> entities, RPlusMedia media) {
+        if (media != null && !media.exists()) {
+            media = null;
+        }
+        if (running || (TextUtils.isEmpty(text) && media == null) || RPlusStore.isLimitLocked(currentAccount)) {
             return false;
         }
         TargetSnapshot snapshot = buildTargets(currentAccount, mode);
@@ -167,7 +178,10 @@ public final class RPlusBroadcastManager {
             return false;
         }
         this.mode = mode;
-        this.text = text;
+        this.text = text != null ? text : "";
+        this.media = media;
+        this.inputMedia = null;
+        this.preparingMedia = media != null;
         this.entities = entities != null ? new ArrayList<>(entities) : new ArrayList<>();
         this.targets = snapshot.targets;
         this.skipped = snapshot.blacklisted;
@@ -198,8 +212,39 @@ public final class RPlusBroadcastManager {
         failureReasons.clear();
         ensureConnection();
         notifyListeners();
-        sendNext();
+        if (media != null) {
+            uploadMediaThenSend(generation);
+        } else {
+            sendNext();
+        }
         return true;
+    }
+
+    /** Uploads the attachment once; every target then reuses the same server file. */
+    private void uploadMediaThenSend(final int runGeneration) {
+        final RPlusMedia toUpload = media;
+        RPlusMediaUploader.upload(currentAccount, toUpload, (uploaded, error) -> {
+            synchronized (RPlusBroadcastManager.this) {
+                if (runGeneration != generation || !running) {
+                    return;
+                }
+                preparingMedia = false;
+                if (uploaded == null) {
+                    pauseReason = error != null ? error : "Unggah media gagal";
+                    failureReasons.put(pauseReason, targets.size());
+                    failed = targets.size();
+                    completed = targets.size();
+                }
+                inputMedia = uploaded;
+            }
+            if (uploaded == null) {
+                FileLog.d("RPlus media upload failed: " + error);
+                finish(false);
+                return;
+            }
+            notifyListeners();
+            sendNext();
+        });
     }
 
     private void sendNext() {
@@ -208,7 +253,7 @@ public final class RPlusBroadcastManager {
         final int runGeneration;
         final long randomId;
         synchronized (this) {
-            if (!running || paused || cancelRequested || requestInFlight) {
+            if (!running || paused || cancelRequested || requestInFlight || preparingMedia) {
                 return;
             }
             if (index >= targets.size()) {
@@ -252,13 +297,32 @@ public final class RPlusBroadcastManager {
         ensureConnection();
 
         FileLog.d("RPlus send -> " + target.name);
-        TLRPC.TL_messages_sendMessage request = new TLRPC.TL_messages_sendMessage();
-        request.peer = inputPeer;
-        request.message = text;
-        request.random_id = randomId;
-        if (entities != null && !entities.isEmpty()) {
-            request.entities = new ArrayList<>(entities);
-            request.flags |= 8;
+        TLObject request;
+        TLRPC.InputMedia sendMedia;
+        synchronized (this) {
+            sendMedia = inputMedia;
+        }
+        if (sendMedia != null) {
+            TLRPC.TL_messages_sendMedia mediaRequest = new TLRPC.TL_messages_sendMedia();
+            mediaRequest.peer = inputPeer;
+            mediaRequest.media = sendMedia;
+            mediaRequest.message = text != null ? text : "";
+            mediaRequest.random_id = randomId;
+            if (entities != null && !entities.isEmpty()) {
+                mediaRequest.entities = new ArrayList<>(entities);
+                mediaRequest.flags |= 8;
+            }
+            request = mediaRequest;
+        } else {
+            TLRPC.TL_messages_sendMessage textRequest = new TLRPC.TL_messages_sendMessage();
+            textRequest.peer = inputPeer;
+            textRequest.message = text;
+            textRequest.random_id = randomId;
+            if (entities != null && !entities.isEmpty()) {
+                textRequest.entities = new ArrayList<>(entities);
+                textRequest.flags |= 8;
+            }
+            request = textRequest;
         }
 
         synchronized (this) {
@@ -548,10 +612,13 @@ public final class RPlusBroadcastManager {
             retryTargetIndex = -1;
             retryRandomId = 0;
             currentTarget = null;
+            preparingMedia = false;
+            inputMedia = null;
             disarmWatchdog();
             history = new RPlusStore.RPlusHistory();
             history.id = startedAt;
             history.mode = mode;
+            history.withMedia = media != null;
             history.startedAt = startedAt;
             history.finishedAt = finishedAt;
             history.total = targets.size() + skipped;
@@ -633,6 +700,11 @@ public final class RPlusBroadcastManager {
                 }
                 if (RPlusStore.isGroupBlacklisted(account, dialogId)) {
                     snapshot.blacklisted++;
+                    RPlusTarget excludedTarget = new RPlusTarget();
+                    excludedTarget.dialogId = dialogId;
+                    excludedTarget.name = DialogObject.getDialogTitle(chat);
+                    excludedTarget.date = dialog.last_message_date;
+                    snapshot.excluded.add(excludedTarget);
                     continue;
                 }
                 if (seen.get(dialogId) == null) {
@@ -653,6 +725,11 @@ public final class RPlusBroadcastManager {
                 }
                 if (RPlusStore.isUserBlacklisted(account, dialogId)) {
                     snapshot.blacklisted++;
+                    RPlusTarget excludedTarget = new RPlusTarget();
+                    excludedTarget.dialogId = dialogId;
+                    excludedTarget.name = UserObject.getUserName(user);
+                    excludedTarget.date = dialog.last_message_date;
+                    snapshot.excluded.add(excludedTarget);
                     continue;
                 }
                 if (seen.get(dialogId) == null) {
@@ -680,6 +757,14 @@ public final class RPlusBroadcastManager {
 
     public synchronized boolean isRunning() {
         return running;
+    }
+
+    public synchronized boolean isPreparingMedia() {
+        return running && preparingMedia;
+    }
+
+    public synchronized boolean hasMedia() {
+        return media != null;
     }
 
     public synchronized boolean isPaused() {
@@ -763,8 +848,9 @@ public final class RPlusBroadcastManager {
     }
 
     public synchronized String getProgressText() {
-        return (mode == RPlusStore.MODE_GCAST ? "GCAST" : "UCAST")
+        String base = (mode == RPlusStore.MODE_GCAST ? "GCAST" : "UCAST")
             + " - " + Math.min(completed, targets.size()) + "/" + targets.size();
+        return preparingMedia ? base + " · Mengunggah media…" : base;
     }
 
     public static final class RPlusTarget {
@@ -789,6 +875,8 @@ public final class RPlusBroadcastManager {
 
     public static final class TargetSnapshot {
         public final ArrayList<RPlusTarget> targets = new ArrayList<>();
+        /** Targets the user excluded through the blacklist, so the picker can re-include them. */
+        public final ArrayList<RPlusTarget> excluded = new ArrayList<>();
         public int blacklisted;
         public int unavailable;
         public int totalDiscoverable;

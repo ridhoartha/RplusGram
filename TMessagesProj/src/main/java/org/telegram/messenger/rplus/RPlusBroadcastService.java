@@ -33,6 +33,7 @@ public class RPlusBroadcastService extends Service implements RPlusBroadcastMana
     public static final String EXTRA_MODE = "mode";
     public static final String EXTRA_TEXT = "text";
     public static final String EXTRA_ENTITIES = "entities";
+    public static final String EXTRA_MEDIA = "media";
 
     private static final String CHANNEL_ID = "rplus_broadcast";
     private static final int NOTIFICATION_ID = 0x5250001;
@@ -42,13 +43,14 @@ public class RPlusBroadcastService extends Service implements RPlusBroadcastMana
     private boolean foregroundStarted;
     private boolean finalNotificationShown;
 
-    public static boolean start(Context context, int account, int mode, String text, String entities) {
+    public static boolean start(Context context, int account, int mode, String text, String entities, String media) {
         Intent intent = new Intent(context, RPlusBroadcastService.class);
         intent.setAction(ACTION_START);
         intent.putExtra(EXTRA_ACCOUNT, account);
         intent.putExtra(EXTRA_MODE, mode);
         intent.putExtra(EXTRA_TEXT, text);
         intent.putExtra(EXTRA_ENTITIES, entities);
+        intent.putExtra(EXTRA_MEDIA, media);
         try {
             if (Build.VERSION.SDK_INT >= 26) {
                 context.startForegroundService(intent);
@@ -140,6 +142,7 @@ public class RPlusBroadcastService extends Service implements RPlusBroadcastMana
             int mode = intent.getIntExtra(EXTRA_MODE, RPlusStore.MODE_GCAST);
             String text = intent.getStringExtra(EXTRA_TEXT);
             String encodedEntities = intent.getStringExtra(EXTRA_ENTITIES);
+            String encodedMedia = intent.getStringExtra(EXTRA_MEDIA);
             if (manager.isRunning()) {
                 // A duplicate/scheduled start must never tear down the broadcast that is
                 // already running in this service instance.
@@ -155,7 +158,7 @@ public class RPlusBroadcastService extends Service implements RPlusBroadcastMana
             ensureForeground();
             boolean started;
             try {
-                started = manager.start(mode, text, RPlusStore.decodeEntities(encodedEntities));
+                started = manager.start(mode, text, RPlusStore.decodeEntities(encodedEntities), RPlusMedia.decode(encodedMedia));
             } catch (Throwable e) {
                 FileLog.e(e);
                 started = false;

@@ -18,13 +18,14 @@ public final class RPlusScheduleManager {
     private RPlusScheduleManager() {
     }
 
-    public static RPlusStore.RPlusSchedule schedule(Context context, int account, int mode, String text, ArrayList<TLRPC.MessageEntity> entities, long timestamp) {
+    public static RPlusStore.RPlusSchedule schedule(Context context, int account, int mode, String text, ArrayList<TLRPC.MessageEntity> entities, long timestamp, RPlusMedia media) {
         RPlusStore.RPlusSchedule schedule = new RPlusStore.RPlusSchedule();
         schedule.id = System.currentTimeMillis();
         schedule.mode = mode;
         schedule.text = text;
         schedule.entities = RPlusStore.encodeEntities(entities);
         schedule.scheduledAt = timestamp;
+        schedule.media = media != null ? media.encode() : null;
         RPlusStore.addSchedule(account, schedule);
         setAlarm(context, account, schedule);
         return schedule;
@@ -58,7 +59,7 @@ public final class RPlusScheduleManager {
             return;
         }
         RPlusStore.removeSchedule(account, scheduleId);
-        if (!RPlusBroadcastService.start(context, account, schedule.mode, schedule.text, schedule.entities)) {
+        if (!RPlusBroadcastService.start(context, account, schedule.mode, schedule.text, schedule.entities, schedule.media)) {
             // Keep it so the next foreground app launch can retry instead of silently losing it.
             RPlusStore.addSchedule(account, schedule);
         }

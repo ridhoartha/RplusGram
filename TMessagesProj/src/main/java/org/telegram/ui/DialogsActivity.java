@@ -5565,6 +5565,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         glassEngine.setPositionsMerger(new GlassPositionsMerger(Float.POSITIVE_INFINITY, dp(48)));
 
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
+        if (isMainDialogList() && !onlySelect && folderId == 0 && fragmentView instanceof ViewGroup) {
+            try {
+                RPlusSidebar.attach(getParentActivity(), (ViewGroup) fragmentView);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
         return fragmentView;
     }
 
@@ -13348,6 +13355,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             isCurrentThemeDark = resourceProvider.isDark();
         } else {
             isCurrentThemeDark = Theme.isCurrentThemeDark();
+        }
+        try {
+            io.addView(RPlusMenuHeader.create(getContext(), currentAccount));
+            io.addGap();
+        } catch (Throwable e) {
+            FileLog.e(e);
         }
         io.add(isCurrentThemeDark ? R.drawable.menu_day_mode_24 : R.drawable.menu_night_mode_24,
                 getString(isCurrentThemeDark ? R.string.SwitchThemeToDay : R.string.SwitchThemeToNight), () -> {

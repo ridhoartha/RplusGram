@@ -230,6 +230,24 @@ public final class RPlusStore {
         return accounts;
     }
 
+    public static boolean isSidebarEnabled() {
+        return prefs().getBoolean("sidebar_enabled", true);
+    }
+
+    public static void setSidebarEnabled(boolean enabled) {
+        prefs().edit().putBoolean("sidebar_enabled", enabled).apply();
+    }
+
+    /** Vertical position of the right-edge sidebar, 0 = top .. 1 = bottom. */
+    public static float getSidebarPosition() {
+        float value = prefs().getFloat("sidebar_position", 0.42f);
+        return Math.max(0.1f, Math.min(0.85f, value));
+    }
+
+    public static void setSidebarPosition(float position) {
+        prefs().edit().putFloat("sidebar_position", Math.max(0.1f, Math.min(0.85f, position))).apply();
+    }
+
     public static int getPanelTheme(int account) {
         int mode = prefs().getInt(key(account, "panel_theme"), THEME_SYSTEM);
         return mode < THEME_SYSTEM || mode > THEME_DARK ? THEME_SYSTEM : mode;
@@ -353,6 +371,7 @@ public final class RPlusStore {
         public int skipped;
         public boolean cancelled;
         public boolean floodWait;
+        public boolean withMedia;
         public LinkedHashMap<String, Integer> failureReasons = new LinkedHashMap<>();
     }
 
@@ -373,5 +392,6 @@ public final class RPlusStore {
         public String text;
         public String entities;
         public long scheduledAt;
+        public String media;
     }
 }

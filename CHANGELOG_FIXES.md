@@ -1,6 +1,12 @@
 # R+ Gram — Catatan Perbaikan
 
 <!-- ENTRI BARU DI BAWAH BARIS INI -->
+### Fix #21 — Broadcast Media, Sidebar Hybrid, Intro R+ dan Kepala Menu
+
+| Tanggal | File | Masalah | Akar | Fix | Verifikasi | Pelajaran | Log Keyword | Deploy |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-14 | `RPlusMedia.java`, `RPlusMediaUploader.java`, `RPlusBroadcastManager.java`, `RPlusBroadcastService.java`, `RPlusScheduleManager.java`, `RPlusStore.java`, `RPlusBroadcastActivity.java`, `RPlusSidebar.java`, `RPlusMenuHeader.java`, `DialogsActivity.java`, `IntroActivity.java`, `TermsOfServiceView.java`, `bluebubbles.attheme`, `rplus_badge.xml` | GCAST/UCAST hanya teks; sidebar tepi kanan sudah dihapus; intro masih animasi pesawat Telegram; menu tanpa identitas R+; logo TOS masih Telegram; gelembung keluar tema terang masih kebiruan. | Fitur belum dibuat; `RPlusPanelLauncher` dihapus di Fix #13; IntroActivity memakai GL `Intro` bawaan. | Lampiran 1 foto/video/file per broadcast (disalin ke `files/rplus_media`, diunggah sekali via `uploadFile` + `messages.uploadMedia` ke Saved, lalu `messages.sendMedia` dengan `inputMediaPhoto/Document` per target; caption ≤1024); jadwal menyimpan media; layar pilih target (centang = blacklist); kartu hasil terakhir; pengaturan sidebar & kecepatan di beranda panel; `RPlusSidebar` tepi kanan (tap/geser buka, seret naik-turun, titik status, bisa dimatikan); kepala menu gradien ungu (avatar, nama, nomor, R+ Gram); intro 4 slide R+ dengan lencana R+; logo TOS diganti; `chat_outBubble` ungu muda. | `javac` lokal (android.jar + androidx stub + R stub) **0 error** di semua file R+/Intro/Dialogs; sisa error hanya dari versi stub library. Build CI dipicu push. Tampilan perangkat `not-run`. | Pemilih sistem (`ACTION_GET_CONTENT`) tidak butuh izin galeri; salin file agar jadwal tetap bisa membaca setelah grant URI habis. | `RPlusMedia`, `uploadMedia`, `sendMedia`, `RPlusSidebar`, `sidebar_enabled` | ⏳ CI NEXT |
+
 ### Fix #20 — Locale Arab dan Korea Masih Menyebut "Telegram" di 160 String
 
 | Tanggal | File | Masalah | Akar | Fix | Verifikasi | Pelajaran | Log Keyword | Deploy |

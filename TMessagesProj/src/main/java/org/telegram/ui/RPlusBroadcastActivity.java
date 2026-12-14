@@ -48,6 +48,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.rplus.RPlusBroadcastManager;
 import org.telegram.messenger.rplus.RPlusBroadcastService;
+import org.telegram.messenger.rplus.RPlusMedia;
 import org.telegram.messenger.rplus.RPlusMessageAlerts;
 import org.telegram.messenger.rplus.RPlusScheduleManager;
 import org.telegram.messenger.rplus.RPlusStore;
@@ -89,8 +90,17 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     private static final int SCREEN_BLACKLIST = 3;
     private static final int SCREEN_HISTORY = 4;
     private static final int SCREEN_ALERTS = 5;
+    private static final int SCREEN_TARGETS = 6;
+
+    private static final int REQUEST_PICK_MEDIA = 7101;
 
     private static final int MAX_MESSAGE_LENGTH = 4096;
+
+    /** Attachment of the open composer; survives screen rebuilds. */
+    private RPlusMedia attachedMedia;
+    private int attachedMediaMode;
+    private int pendingPickType;
+    private boolean importingMedia;
 
     /** Sheet radius = inner card radius (12dp) + body inset (16dp), kept concentric. */
     private static final int SHEET_CORNER_RADIUS = 28;
@@ -416,6 +426,10 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     }
 
     private void handleBackPressed() {
+        if (currentScreen == SCREEN_TARGETS) {
+            showScreen(composerMode == RPlusStore.MODE_GCAST ? SCREEN_GCAST : SCREEN_UCAST);
+            return;
+        }
         if (currentScreen == SCREEN_GCAST || currentScreen == SCREEN_UCAST) {
             saveDraftSilently();
         }
@@ -490,6 +504,9 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             case SCREEN_ALERTS:
                 buildAlerts();
                 break;
+            case SCREEN_TARGETS:
+                buildTargetPicker();
+                break;
             case SCREEN_HOME:
             default:
                 buildHome();
@@ -515,6 +532,9 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     }
 
     private void openComposer(int mode) {
+        if (attachedMedia != null && attachedMediaMode != mode) {
+            attachedMedia = null;
+        }
         composerMode = mode;
         showScreen(mode == RPlusStore.MODE_GCAST ? SCREEN_GCAST : SCREEN_UCAST);
     }
@@ -533,12 +553,12 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         }
         body.addView(buildAccountCard(), fullWidth(top(broadcastManager.isRunning() ? 10 : 8)));
 
-        addHeader(body, "Broadcast");
+        addHeader(body, "Pilih jenis broadcast");
         LinearLayout broadcastCard = newCard();
         broadcastCard.addView(buildRow(
             R.drawable.msg_groups,
-            "Broadcast grup & channel",
-            "Grup dan channel tempat Anda bisa mengirim",
+            "GCAST",
+            "Kirim ke semua grup & channel yang bisa diposting",
             null,
             true,
             () -> openComposer(RPlusStore.MODE_GCAST)
@@ -546,13 +566,24 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         broadcastCard.addView(divider(56));
         broadcastCard.addView(buildRow(
             R.drawable.msg_usersearch,
-            "Broadcast pengguna",
-            "Hingga 500 chat terbaru, tanpa bot",
+            "UCAST",
+            "Kirim ke chat pribadi (hingga 500 terbaru, tanpa bot)",
             null,
             true,
             () -> openComposer(RPlusStore.MODE_UCAST)
         ));
         body.addView(broadcastCard);
+
+        if (!broadcastManager.isRunning()) {
+            ArrayList<RPlusStore.RPlusHistory> history = RPlusStore.getHistory(currentAccount);
+            if (!history.isEmpty()) {
+                addHeader(body, "Hasil terakhir");
+                body.addView(buildHistoryCard(
+                    history.get(0),
+                    new SimpleDateFormat("d MMM yyyy, HH:mm", new Locale("id"))
+                ), fullWidth(top(0)));
+            }
+        }
 
         addHeader(body, "Lainnya");
         int blacklisted = RPlusStore.getGroupBlacklist(currentAccount).size()
@@ -588,15 +619,41 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         ));
         body.addView(otherCard);
 
-        addHeader(body, "Tampilan");
+        addHeader(body, "Pengaturan");
         LinearLayout themeCard = newCard();
         themeCard.addView(buildRow(
             R.drawable.msg_colors,
-            "Tema",
+            "Tema panel",
             "Warna ungu R+ untuk terang dan gelap",
             panelThemeLabel(),
             true,
             this::cyclePanelTheme
+        ));
+        themeCard.addView(divider(56));
+        themeCard.addView(buildRow(
+            R.drawable.msg_customize,
+            "Tampilkan sidebar tepi kanan",
+            "Tab ungu di daftar chat untuk membuka panel R+. Menu tetap tersedia.",
+            RPlusStore.isSidebarEnabled() ? "Aktif" : "Mati",
+            false,
+            () -> {
+                boolean enabled = !RPlusStore.isSidebarEnabled();
+                RPlusStore.setSidebarEnabled(enabled);
+                notifyMessage(enabled ? "Sidebar tepi kanan diaktifkan" : "Sidebar disembunyikan. Buka panel dari menu ⋮", false);
+                showScreen(SCREEN_HOME, false);
+            }
+        ));
+        themeCard.addView(divider(56));
+        themeCard.addView(buildRow(
+            R.drawable.msg_speed_medium,
+            "Kecepatan kirim",
+            "Jeda antar-chat untuk GCAST & UCAST",
+            delayModeLabel(),
+            false,
+            () -> {
+                RPlusStore.setDelayMode(currentAccount, (RPlusStore.getDelayMode(currentAccount) + 1) % 3);
+                showScreen(SCREEN_HOME, false);
+            }
         ));
         body.addView(themeCard);
 
@@ -757,7 +814,9 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             String state;
             String last = broadcastManager.getLastTarget();
             String next = broadcastManager.getNextTarget();
-            if (broadcastManager.isPaused()) {
+            if (broadcastManager.isPreparingMedia()) {
+                state = "Mengunggah lampiran sekali untuk semua target…";
+            } else if (broadcastManager.isPaused()) {
                 String reason = broadcastManager.getPauseReason();
                 long remaining = RPlusStore.getLimitLockUntil(currentAccount) - System.currentTimeMillis();
                 state = TextUtils.isEmpty(reason) ? "Dijeda" : "Dijeda · " + reason;
@@ -917,6 +976,18 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         addHeader(body, "Pesan");
         body.addView(buildEditorCard(isGroup), fullWidth(top(0)));
 
+        addHeader(body, "Lampiran");
+        body.addView(buildAttachmentCard(), fullWidth(top(0)));
+        TextView attachHint = text(
+            attachedMedia != null
+                ? "Teks di atas menjadi keterangan (maks. " + RPlusMedia.MAX_CAPTION_LENGTH + " karakter). Media diunggah sekali lalu dikirim ke semua target."
+                : "Opsional: satu foto, video, atau file per broadcast.",
+            12,
+            color(Theme.key_windowBackgroundWhiteGrayText2)
+        );
+        attachHint.setPadding(dp(4), dp(8), dp(4), 0);
+        body.addView(attachHint, fullWidth(top(0)));
+
         addHeader(body, "Pratinjau");
         body.addView(buildPreviewCard(), fullWidth(top(0)));
 
@@ -1049,6 +1120,20 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             reloadParams.topMargin = dp(4);
             info.addView(reload, reloadParams);
         }
+        if (!snapshot.targets.isEmpty() || !snapshot.excluded.isEmpty()) {
+            TextView pick = textButton("Lihat & pilih target", accent(), () -> {
+                saveDraftSilently();
+                showScreen(SCREEN_TARGETS);
+            });
+            pick.setGravity(Gravity.START);
+            pick.setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams pickParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            pickParams.topMargin = dp(4);
+            info.addView(pick, pickParams);
+        }
 
         card.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         return card;
@@ -1167,8 +1252,24 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
     }
 
     private boolean ensureComposerText() {
-        if (composer == null || TextUtils.isEmpty(composer.getText().toString().trim())) {
-            notifyMessage("Tulis pesan terlebih dahulu", true);
+        if (importingMedia) {
+            notifyMessage("Tunggu, lampiran sedang disiapkan", true);
+            return false;
+        }
+        boolean empty = composer == null || TextUtils.isEmpty(composer.getText().toString().trim());
+        if (empty && attachedMedia == null) {
+            notifyMessage("Tulis pesan atau lampirkan media terlebih dahulu", true);
+            return false;
+        }
+        if (attachedMedia != null && composer != null
+            && composer.getText().length() > RPlusMedia.MAX_CAPTION_LENGTH) {
+            notifyMessage("Keterangan media maksimal " + RPlusMedia.MAX_CAPTION_LENGTH + " karakter", true);
+            return false;
+        }
+        if (attachedMedia != null && !attachedMedia.exists()) {
+            attachedMedia = null;
+            notifyMessage("File lampiran hilang, pilih ulang", true);
+            showScreen(currentScreen, false);
             return false;
         }
         return true;
@@ -1288,9 +1389,10 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
                     composerMode,
                     composer.getText().toString(),
                     entities,
-                    when
+                    when,
+                    attachedMedia
                 );
-                notifyMessage("Broadcast dijadwalkan", false);
+                notifyMessage(attachedMedia != null ? "Broadcast dengan media dijadwalkan" : "Broadcast dijadwalkan", false);
             }
         );
     }
@@ -1317,10 +1419,11 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
         hideKeyboard();
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("Mulai broadcast?");
-        builder.setMessage("Pesan akan dikirim ke " + snapshot.targets.size() + " " + unit + ".\n\n"
+        builder.setMessage("Pesan" + (attachedMedia != null ? " dengan " + attachedMedia.typeLabel().toLowerCase(Locale.ROOT) : "")
+            + " akan dikirim ke " + snapshot.targets.size() + " " + unit + ".\n\n"
             + "Fitur ini dapat menyebabkan akun dibatasi, dibekukan, atau dihapus oleh Telegram. "
             + "Gunakan hanya pada chat yang Anda kelola atau penerima yang telah menyetujui. "
-            + "Pesan dikirim dengan jeda otomatis 3–5 detik untuk mengurangi risiko pembatasan. "
+            + "Jeda antar-chat: " + delayModeLabel() + ". "
             + "Risiko penggunaan ditanggung pengguna.");
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         builder.setPositiveButton("Mulai", (dialog, which) -> {
@@ -1335,9 +1438,11 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
                 currentAccount,
                 composerMode,
                 message,
-                RPlusStore.encodeEntities(entities)
+                RPlusStore.encodeEntities(entities),
+                attachedMedia != null ? attachedMedia.encode() : null
             );
             if (started) {
+                attachedMedia = null;
                 final long requestedAt = System.currentTimeMillis();
                 showScreen(SCREEN_HOME);
                 if (rootView != null) {
@@ -1357,6 +1462,278 @@ public class RPlusBroadcastActivity extends BasePermissionsActivity implements R
             }
         });
         builder.show();
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Attachment
+    // ---------------------------------------------------------------------------------------
+
+    private View buildAttachmentCard() {
+        LinearLayout card = newCard();
+        if (importingMedia) {
+            card.addView(buildRow(R.drawable.input_attach, "Menyiapkan lampiran…",
+                "Menyalin file ke R+ Gram", null, false, null));
+            return card;
+        }
+        if (attachedMedia == null) {
+            card.addView(buildRow(R.drawable.msg_photos, "Lampirkan foto",
+                "Dari galeri", null, true, () -> openMediaPicker(RPlusMedia.TYPE_PHOTO)));
+            card.addView(divider(56));
+            card.addView(buildRow(R.drawable.msg_media, "Lampirkan video",
+                "Diputar langsung di chat", null, true, () -> openMediaPicker(RPlusMedia.TYPE_VIDEO)));
+            card.addView(divider(56));
+            card.addView(buildRow(R.drawable.input_attach, "Lampirkan file",
+                "Dokumen, PDF, APK, dan lainnya", null, true, () -> openMediaPicker(RPlusMedia.TYPE_FILE)));
+            return card;
+        }
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(12), dp(12), dp(12));
+
+        ImageView thumb = new ImageView(this);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumb.setBackground(rounded(composite(accent(), color(Theme.key_windowBackgroundWhite), .12f), 12));
+        thumb.setClipToOutline(true);
+        thumb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        android.graphics.Bitmap preview = loadPreviewBitmap(attachedMedia);
+        if (preview != null) {
+            thumb.setImageBitmap(preview);
+        } else {
+            thumb.setScaleType(ImageView.ScaleType.CENTER);
+            thumb.setImageResource(attachedMedia.type == RPlusMedia.TYPE_VIDEO ? R.drawable.msg_media : R.drawable.input_attach);
+            thumb.setColorFilter(accent());
+        }
+        row.addView(thumb, new LinearLayout.LayoutParams(dp(64), dp(64)));
+
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(12), 0, dp(8), 0);
+        TextView nameView = text(TextUtils.isEmpty(attachedMedia.name) ? attachedMedia.typeLabel() : attachedMedia.name,
+            15, color(Theme.key_windowBackgroundWhiteBlackText));
+        nameView.setMaxLines(2);
+        nameView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        info.addView(nameView);
+        String meta = attachedMedia.typeLabel() + " · " + attachedMedia.sizeLabel();
+        if (attachedMedia.type == RPlusMedia.TYPE_VIDEO && attachedMedia.duration > 0) {
+            meta += " · " + formatDuration((long) (attachedMedia.duration * 1000));
+        }
+        TextView metaView = text(meta, 13, color(Theme.key_windowBackgroundWhiteGrayText2));
+        metaView.setPadding(0, dp(2), 0, 0);
+        info.addView(metaView);
+        row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(row);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(dp(4), 0, dp(4), dp(4));
+        final int replaceType = attachedMedia.type;
+        actions.addView(textButton("Ganti", accent(), () -> openMediaPicker(replaceType)));
+        View spacer = new View(this);
+        actions.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
+        actions.addView(textButton("Hapus lampiran", danger(), () -> {
+            attachedMedia = null;
+            saveDraftSilently();
+            showScreen(currentScreen, false);
+        }));
+        card.addView(actions);
+        return card;
+    }
+
+    private android.graphics.Bitmap loadPreviewBitmap(RPlusMedia media) {
+        try {
+            if (media.type == RPlusMedia.TYPE_PHOTO) {
+                android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+                int largest = Math.max(media.width, media.height);
+                options.inSampleSize = 1;
+                while (largest / (options.inSampleSize * 2) >= dp(64)) {
+                    options.inSampleSize *= 2;
+                }
+                return android.graphics.BitmapFactory.decodeFile(media.path, options);
+            }
+            if (media.type == RPlusMedia.TYPE_VIDEO) {
+                android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(media.path);
+                    android.graphics.Bitmap frame = retriever.getFrameAtTime(0);
+                    if (frame != null && frame.getWidth() > dp(128)) {
+                        float scale = dp(128) / (float) frame.getWidth();
+                        frame = android.graphics.Bitmap.createScaledBitmap(frame, dp(128),
+                            Math.max(1, (int) (frame.getHeight() * scale)), true);
+                    }
+                    return frame;
+                } finally {
+                    retriever.release();
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return null;
+    }
+
+    /**
+     * Opens the system picker. It returns a one-time grant for the chosen item only,
+     * so no storage/gallery permission prompt is needed.
+     */
+    private void openMediaPicker(int type) {
+        saveDraftSilently();
+        hideKeyboard();
+        pendingPickType = type;
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(type == RPlusMedia.TYPE_PHOTO ? "image/*" : type == RPlusMedia.TYPE_VIDEO ? "video/*" : "*/*");
+        try {
+            startActivityForResult(Intent.createChooser(intent,
+                type == RPlusMedia.TYPE_PHOTO ? "Pilih foto" : type == RPlusMedia.TYPE_VIDEO ? "Pilih video" : "Pilih file"),
+                REQUEST_PICK_MEDIA);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            notifyMessage("Tidak ada aplikasi galeri/berkas di perangkat ini", true);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_PICK_MEDIA || resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final Uri uri = data.getData();
+        final int type = pendingPickType;
+        final int mode = composerMode;
+        importingMedia = true;
+        if (currentScreen == SCREEN_GCAST || currentScreen == SCREEN_UCAST) {
+            showScreen(currentScreen, false);
+        }
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            RPlusMedia media = RPlusMedia.importFromUri(getApplicationContext(), uri, type);
+            AndroidUtilities.runOnUIThread(() -> {
+                importingMedia = false;
+                if (isFinishing()) {
+                    return;
+                }
+                if (media == null) {
+                    notifyMessage("Lampiran tidak bisa dibaca atau lebih dari 2 GB", true);
+                } else {
+                    attachedMedia = media;
+                    attachedMediaMode = mode;
+                    notifyMessage(media.typeLabel() + " siap dikirim", false);
+                }
+                if (currentScreen == SCREEN_GCAST || currentScreen == SCREEN_UCAST) {
+                    showScreen(currentScreen, false);
+                }
+            });
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Target picker
+    // ---------------------------------------------------------------------------------------
+
+    private static final int MAX_TARGET_ROWS = 400;
+
+    private void buildTargetPicker() {
+        final boolean isGroup = composerMode == RPlusStore.MODE_GCAST;
+        RPlusBroadcastManager.TargetSnapshot snapshot =
+            RPlusBroadcastManager.buildTargets(currentAccount, composerMode);
+        final int[] included = {snapshot.targets.size()};
+        setActionBar(isGroup ? "Target GCAST" : "Target UCAST", included[0] + " dipilih");
+
+        LinearLayout body = createBody();
+        TextView hint = text("Hapus centang untuk mengecualikan chat dari broadcast. "
+            + "Pilihan disimpan ke blacklist dan berlaku juga untuk jadwal.",
+            13, color(Theme.key_windowBackgroundWhiteGrayText2));
+        hint.setPadding(dp(4), dp(12), dp(4), 0);
+        body.addView(hint, fullWidth(top(0)));
+
+        ArrayList<RPlusBroadcastManager.RPlusTarget> all = new ArrayList<>(snapshot.targets);
+        all.addAll(snapshot.excluded);
+        if (all.isEmpty()) {
+            body.addView(emptyState(isGroup ? R.drawable.msg_groups : R.drawable.msg_usersearch,
+                "Belum ada target", "Muat ulang daftar chat lalu coba lagi."));
+            return;
+        }
+        LinearLayout card = newCard();
+        int shown = Math.min(all.size(), MAX_TARGET_ROWS);
+        for (int i = 0; i < shown; i++) {
+            if (i > 0) {
+                card.addView(divider(70));
+            }
+            RPlusBroadcastManager.RPlusTarget target = all.get(i);
+            boolean checked = i < snapshot.targets.size();
+            card.addView(buildTargetRow(target, isGroup, checked, delta -> {
+                included[0] += delta;
+                if (cardSubtitleView != null) {
+                    cardSubtitleView.setText(included[0] + " dipilih");
+                }
+            }));
+        }
+        body.addView(card, fullWidth(top(12)));
+        if (all.size() > shown) {
+            addFooter(body, "Menampilkan " + shown + " dari " + all.size()
+                + " chat terbaru. Chat lain tetap ikut kecuali dimasukkan ke blacklist.");
+        }
+    }
+
+    private interface CountListener {
+        void onChanged(int delta);
+    }
+
+    private View buildTargetRow(RPlusBroadcastManager.RPlusTarget target, boolean isGroup,
+                                boolean initiallyChecked, CountListener listener) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(60));
+        row.setPadding(dp(16), dp(8), dp(12), dp(8));
+        row.setBackground(ripple(null));
+
+        String name = TextUtils.isEmpty(target.name) ? "Tanpa nama" : target.name;
+        TLObject peer = isGroup
+            ? MessagesController.getInstance(currentAccount).getChat(-target.dialogId)
+            : MessagesController.getInstance(currentAccount).getUser(target.dialogId);
+        View avatar;
+        if (peer != null) {
+            BackupImageView imageView = new BackupImageView(this);
+            imageView.setRoundRadius(dp(20));
+            imageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            imageView.setForUserOrChat(peer, new AvatarDrawable());
+            avatar = imageView;
+        } else {
+            avatar = buildLetterAvatar(name);
+        }
+        row.addView(avatar, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        TextView nameView = text(name, 16, color(Theme.key_windowBackgroundWhiteBlackText));
+        nameView.setMaxLines(1);
+        nameView.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        nameParams.setMarginStart(dp(16));
+        row.addView(nameView, nameParams);
+
+        android.widget.CheckBox box = new android.widget.CheckBox(this);
+        box.setChecked(initiallyChecked);
+        box.setClickable(false);
+        box.setFocusable(false);
+        box.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        box.setButtonTintList(ColorStateList.valueOf(accentButton()));
+        row.addView(box, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        row.setOnClickListener(v -> {
+            boolean include = !box.isChecked();
+            box.setChecked(include);
+            if (isGroup) {
+                RPlusStore.setGroupBlacklisted(currentAccount, target.dialogId, name, !include);
+            } else {
+                RPlusStore.setUserBlacklisted(currentAccount, target.dialogId, name, !include);
+            }
+            listener.onChanged(include ? 1 : -1);
+            row.setContentDescription(name + (include ? ", ikut broadcast" : ", dikecualikan"));
+        });
+        row.setContentDescription(name + (initiallyChecked ? ", ikut broadcast" : ", dikecualikan"));
+        return row;
     }
 
     private void confirmCancelBroadcast() {

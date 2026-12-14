@@ -45,6 +45,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -118,6 +119,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private String[] messages;
     private int currentViewPagerPage;
     private EGLThread eglThread;
+    private ImageView introLogoView;
     private long currentDate;
     private boolean justEndDragging;
     private boolean dragging;
@@ -134,20 +136,16 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         MessagesController.getGlobalMainSettings().edit().putLong("intro_crashed_time", System.currentTimeMillis()).apply();
 
         titles = new CharSequence[]{
-                null,
-                LocaleController.getString(R.string.Page2Title),
-                LocaleController.getString(R.string.Page3Title),
-                LocaleController.getString(R.string.Page5Title),
-                LocaleController.getString(R.string.Page4Title),
-                LocaleController.getString(R.string.Page6Title)
+                "R+ Gram",
+                "GCAST",
+                "UCAST",
+                "Jadwal & Media"
         };
         messages = new String[]{
-                LocaleController.getString(R.string.Page1Message),
-                LocaleController.getString(R.string.Page2Message),
-                LocaleController.getString(R.string.Page3Message),
-                LocaleController.getString(R.string.Page5Message),
-                LocaleController.getString(R.string.Page4Message),
-                LocaleController.getString(R.string.Page6Message)
+                "Aplikasi chat **R+ Gram** di jaringan Telegram.\nAkun yang sama, tampilan dan alat milik R+.",
+                "Kirim satu pesan ke **semua grup & channel**\nyang bisa Anda posting, dengan jeda aman.",
+                "Sapa **chat pribadi** terbaru sekaligus,\ntanpa bot dan dengan blacklist pilihan Anda.",
+                "Lampirkan **foto, video, atau file**\ndan jadwalkan broadcast di waktu yang tepat."
         };
         return true;
     }
@@ -156,7 +154,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     public View createView(Context context) {
         logoDrawable = context.getResources().getDrawable(R.drawable.rplus_mark).mutate();
         logoDrawable.setBounds(0, dp(8.666f), dp(40), dp(48.666f));
-        titles[0] = LocaleController.getString(R.string.Page1Title);
 
 
         actionBar.setAddToContainer(false);
@@ -246,50 +243,19 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         frameLayout2 = new FrameLayout(context);
         frameContainerView.addView(frameLayout2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 78, 0, 0));
 
-        TextureView textureView = new TextureView(context);
-        frameLayout2.addView(textureView, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
-        textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            @Override
-            public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
-                if (eglThread == null && surface != null) {
-                    eglThread = new EGLThread(surface);
-                    eglThread.setSurfaceTextureSize(width, height);
-                    eglThread.postRunnable(()->{
-                        float time = (System.currentTimeMillis() - currentDate) / 1000.0f;
-                        Intro.setPage(currentViewPagerPage);
-                        Intro.setDate(time);
-                        Intro.onDrawFrame(0);
-                        if (eglThread != null && eglThread.isAlive() && eglThread.eglDisplay != null && eglThread.eglSurface != null) {
-                            try {
-                                eglThread.egl10.eglSwapBuffers(eglThread.eglDisplay, eglThread.eglSurface);
-                            } catch (Exception ignored) {} // If display or surface already destroyed
-                        }
-                    });
-                    eglThread.postRunnable(eglThread.drawRunnable);
-                }
-            }
-
-            @Override
-            public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surface, final int width, final int height) {
-                if (eglThread != null) {
-                    eglThread.setSurfaceTextureSize(width, height);
-                }
-            }
-
-            @Override
-            public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture surface) {
-                if (eglThread != null) {
-                    eglThread.shutdown();
-                    eglThread = null;
-                }
-                return true;
-            }
-
-            @Override
-            public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
-
-            }
-        });
+        // R+ Gram intro: the brand mark in a purple badge replaces Telegram's
+        // spinning paper-plane GL animation. The EGL path is left unused.
+        FrameLayout logoFrame = new FrameLayout(context);
+        frameLayout2.addView(logoFrame, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
+        final ImageView introLogo = new ImageView(context);
+        introLogo.setImageResource(R.drawable.rplus_mark);
+        introLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        introLogo.setPadding(dp(30), dp(30), dp(30), dp(30));
+        introLogo.setBackgroundResource(R.drawable.rplus_badge);
+        introLogo.setElevation(dp(6));
+        introLogo.setContentDescription("R+ Gram");
+        logoFrame.addView(introLogo, LayoutHelper.createFrame(132, 132, Gravity.CENTER));
+        introLogoView = introLogo;
 
         viewPager = new ViewPager(context);
         viewPager.setAdapter(new IntroAdapter());
@@ -306,12 +272,21 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                     return;
                 }
                 float offset = (position * width + positionOffsetPixels - currentViewPagerPage * width) / width;
-                Intro.setScrollOffset(offset);
+                if (introLogoView != null) {
+                    float wave = Math.abs(offset) % 1f;
+                    float scale = 1f - 0.08f * (float) Math.sin(Math.PI * wave);
+                    introLogoView.setScaleX(scale);
+                    introLogoView.setScaleY(scale);
+                    introLogoView.setRotation(-12f * offset);
+                }
             }
 
             @Override
             public void onPageSelected(int i) {
                 currentViewPagerPage = i;
+                if (introLogoView != null) {
+                    introLogoView.animate().rotation(0).scaleX(1f).scaleY(1f).setDuration(220).start();
+                }
             }
 
             @Override
@@ -387,7 +362,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             destroyed = true;
         });
 
-        bottomPages = new BottomPagesView(context, viewPager, 6);
+        bottomPages = new BottomPagesView(context, viewPager, 4);
         frameContainerView.addView(bottomPages, LayoutHelper.createFrame(66, 5, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, ICON_HEIGHT_DP + 200, 0, 0));
 
         switchLanguageTextView = new TextView(context);
@@ -443,8 +418,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         super.onResume();
         if (justCreated) {
             if (LocaleController.isRTL) {
-                viewPager.setCurrentItem(6);
-                lastPage = 6;
+                viewPager.setCurrentItem(3);
+                lastPage = 3;
             } else {
                 viewPager.setCurrentItem(0);
                 lastPage = 0;
