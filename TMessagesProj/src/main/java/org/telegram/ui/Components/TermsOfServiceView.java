@@ -59,10 +59,8 @@ public class TermsOfServiceView extends FrameLayout {
         linearLayout.setOrientation(LinearLayout.VERTICAL);
 
         ImageView imageView = new ImageView(context);
-        imageView.setImageResource(R.drawable.rplus_mark);
+        imageView.setImageResource(R.drawable.rplus_logo_round);
         imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        imageView.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14));
-        imageView.setBackgroundResource(R.drawable.rplus_badge);
         linearLayout.addView(imageView, LayoutHelper.createLinear(72, 72, Gravity.LEFT, 0, 28, 0, 0));
 
         titleTextView = new TextView(context);

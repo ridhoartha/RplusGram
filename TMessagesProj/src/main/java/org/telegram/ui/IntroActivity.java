@@ -248,11 +248,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         FrameLayout logoFrame = new FrameLayout(context);
         frameLayout2.addView(logoFrame, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
         final ImageView introLogo = new ImageView(context);
-        introLogo.setImageResource(R.drawable.rplus_mark);
+        introLogo.setImageResource(R.drawable.rplus_logo_round);
         introLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        introLogo.setPadding(dp(30), dp(30), dp(30), dp(30));
-        introLogo.setBackgroundResource(R.drawable.rplus_badge);
-        introLogo.setElevation(dp(6));
         introLogo.setContentDescription("R+ Gram");
         logoFrame.addView(introLogo, LayoutHelper.createFrame(132, 132, Gravity.CENTER));
         introLogoView = introLogo;

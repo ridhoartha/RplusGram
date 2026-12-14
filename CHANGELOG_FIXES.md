@@ -1,6 +1,12 @@
 # R+ Gram — Catatan Perbaikan
 
 <!-- ENTRI BARU DI BAWAH BARIS INI -->
+### Fix #22 — Logo R+ baru dari pengguna
+
+| Tanggal | File | Masalah | Akar | Fix | Verifikasi | Pelajaran | Log Keyword | Deploy |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-14 | `mipmap-*/ic_launcher*.png`, `mipmap-anydpi-v26/ic_launcher*.xml`, `drawable-nodpi/rplus_{logo_round,icon_bg,icon_mono,mark}.png`, `ic_rplus_mark.png`, `rplus_icon_fg.xml`, `rplus_splash.xml`, `values-v31|night/styles.xml`, `IntroActivity`, `TermsOfServiceView`, `RPlusMenuHeader`, `LauncherIconController`, Standalone `ic_launcher_sa` | Pengguna mengirim logo R+ baru (RT_.jpg) untuk menggantikan logo lama. | Logo lama berupa vektor `rplus_mark.xml`/`ic_rplus_mark.xml` dan ikon peluncur lama. | Ikon peluncur (persegi membulat, bulat, adaptif dengan latar gambar penuh + monokrom), splash Android 12+, intro, TOS, kepala menu memakai logo baru; tanda putih R+ (diekstrak dari logo) menggantikan `rplus_mark`/`ic_rplus_mark` untuk judul, cerita, sidebar dan menu. Vektor lama + `rplus_badge.xml` dihapus. | Pratinjau PNG dicek visual; CI dipicu push. | Area terlihat ikon adaptif = 72/108 tengah; logo diperkecil ke 80% dengan tepi blur agar tidak terpotong. | `rplus_logo_round`, `rplus_icon_bg`, `rplus_splash` | ⏳ CI NEXT |
+
 ### Fix #21 — Broadcast Media, Sidebar Hybrid, Intro R+ dan Kepala Menu
 
 | Tanggal | File | Masalah | Akar | Fix | Verifikasi | Pelajaran | Log Keyword | Deploy |

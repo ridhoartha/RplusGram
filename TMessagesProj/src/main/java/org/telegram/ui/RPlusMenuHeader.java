@@ -98,9 +98,9 @@ public final class RPlusMenuHeader {
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setGravity(Gravity.CENTER_HORIZONTAL);
         ImageView mark = new ImageView(context);
-        mark.setImageResource(R.drawable.rplus_mark);
+        mark.setImageResource(R.drawable.rplus_logo_round);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        brand.addView(mark, new LinearLayout.LayoutParams(AndroidUtilities.dp(26), AndroidUtilities.dp(26)));
+        brand.addView(mark, new LinearLayout.LayoutParams(AndroidUtilities.dp(30), AndroidUtilities.dp(30)));
         TextView brandLabel = new TextView(context);
         brandLabel.setText("R+ Gram");
         brandLabel.setTextColor(0xe6ffffff);
